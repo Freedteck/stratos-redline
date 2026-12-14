@@ -75,7 +75,7 @@ test("procedural music schedules notes, gets more energetic by stage, and respon
             [context.compressors[0].threshold.value, context.compressors[0].knee.value,
                 context.compressors[0].ratio.value, context.compressors[0].attack.value,
                 context.compressors[0].release.value],
-            [-12, 6, 16, 0.003, 0.18]
+            [-14, 12, 6, 0.005, 0.16]
         );
 
         context.currentTime = 0.3;
@@ -98,7 +98,7 @@ test("music follows mute state and stops scheduling after the run ends", () => {
         const audio = new GrayboxAudio();
         audio.startMusic(1);
         const musicGain = context.gains[0];
-        assert.equal(musicGain.gain.value, 0.36);
+        assert.equal(musicGain.gain.value, 0.3);
         audio.setMuted(true);
         assert.equal(musicGain.gain.value, 0);
         audio.setMuted(false);
@@ -129,7 +129,7 @@ test("starting muted still unlocks audio and routes effects through the shared c
         assert.equal(context.compressors.length, 1);
         assert.equal(context.gains[0].gain.value, 0);
         audio.setMuted(false);
-        assert.equal(context.gains[0].gain.value, 0.36);
+        assert.equal(context.gains[0].gain.value, 0.3);
 
         audio.playHit(2);
         assert.equal(context.gains.at(-1).destination, context.compressors[0]);
@@ -149,7 +149,7 @@ test("menu and driving music use separate crossfaded buses and skip stale menu b
         audio.startMenuMusic();
         const menuBus = context.gains.find((gain) => gain.destination === context.compressors[0]);
         assert.ok(menuBus);
-        assert.equal(menuBus.gain.value, 0.4);
+        assert.equal(menuBus.gain.value, 0.36);
         assert.ok(context.gains.some((gain) => gain.destination === menuBus));
 
         const firstMenuBurstSize = context.oscillators.length;
@@ -162,7 +162,7 @@ test("menu and driving music use separate crossfaded buses and skip stale menu b
         const gameBus = musicBuses.find((gain) => gain !== menuBus);
         assert.ok(gameBus);
         assert.equal(menuBus.gain.value, 0);
-        assert.equal(gameBus.gain.value, 0.36);
+        assert.equal(gameBus.gain.value, 0.3);
         assert.ok(context.gains.some((gain) => gain.destination === gameBus));
 
         audio.setMuted(true);
@@ -170,11 +170,11 @@ test("menu and driving music use separate crossfaded buses and skip stale menu b
         assert.equal(gameBus.gain.value, 0);
         audio.setMuted(false);
         assert.equal(menuBus.gain.value, 0);
-        assert.equal(gameBus.gain.value, 0.36);
+        assert.equal(gameBus.gain.value, 0.3);
 
         audio.startMenuMusic();
         assert.equal(gameBus.gain.value, 0);
-        assert.equal(menuBus.gain.value, 0.4);
+        assert.equal(menuBus.gain.value, 0.36);
         const scheduled = context.oscillators.length;
         audio.stopMusic();
         audio.updateMenuMusic();
@@ -199,6 +199,84 @@ test("routes near-miss and finish-warning cues through the shared dynamics compr
         audio.playFinishWarning();
         assert.equal(context.oscillators.length, beforeNearMiss + 3);
         assert.equal(context.gains.at(-1).destination, context.compressors[0]);
+    } finally {
+        if (originalWindow === undefined) delete globalThis.window;
+        else globalThis.window = originalWindow;
+    }
+});
+
+test("caps engine playbackRate to 0.90-1.45, throttles rapid SFX, and reports unlock state changes", async () => {
+    const originalWindow = globalThis.window;
+    const context = new FakeAudioContext();
+    context.state = "suspended";
+    const bufferSources = [];
+    const filters = [];
+    context.createBufferSource = () => {
+        const source = {
+            buffer: null,
+            loop: false,
+            playbackRate: {
+                value: 1,
+                setValueAtTime(v) { this.value = v; },
+                setTargetAtTime(v) { this.value = v; },
+            },
+            connect(destination) { this.destination = destination; },
+            start() {},
+            stop() {},
+        };
+        bufferSources.push(source);
+        return source;
+    };
+    context.createBiquadFilter = () => {
+        const filter = {
+            type: "lowpass",
+            frequency: {
+                value: 1000,
+                setValueAtTime(v) { this.value = v; },
+                setTargetAtTime(v) { this.value = v; },
+            },
+            Q: {
+                value: 1,
+                setValueAtTime(v) { this.value = v; },
+            },
+            connect(destination) { this.destination = destination; },
+        };
+        filters.push(filter);
+        return filter;
+    };
+    globalThis.window = { AudioContext: class { constructor() { return context; } } };
+    try {
+        const audio = new GrayboxAudio();
+        const states = [];
+        audio.onStateChange((suspended) => states.push(suspended));
+        assert.equal(audio.isSuspended(), true);
+
+        audio.unlock();
+        await Promise.resolve();
+        assert.equal(audio.isSuspended(), false);
+        assert.equal(states.at(-1), false);
+
+        audio.buffers.set("engineLoop", { duration: 2, numberOfChannels: 1, length: 100, sampleRate: 44100 });
+        audio.startMusic(3);
+        audio.updateEngine(1200, 20, 1);
+        assert.equal(bufferSources.length, 1);
+        assert.ok(bufferSources[0].playbackRate.value >= 0.9 && bufferSources[0].playbackRate.value <= 1.45);
+        assert.ok(filters[0].frequency.value <= 1200);
+
+        audio.buffers.set("pickup", { duration: 1.5, numberOfChannels: 1, length: 100, sampleRate: 44100 });
+        audio.buffers.set("drain", { duration: 3.5, numberOfChannels: 1, length: 100, sampleRate: 44100 });
+        audio.buffers.set("wipeout", { duration: 0.78, numberOfChannels: 1, length: 100, sampleRate: 44100 });
+        const bufferCountBeforeSfx = bufferSources.length;
+        const beforeRapidHits = context.oscillators.length;
+        audio.playHit(2);
+        audio.playHit(3);
+        assert.equal(context.oscillators.length, beforeRapidHits + 2, "rapid duplicate pickup SFX should be throttled");
+        context.currentTime += 0.1;
+        audio.playHit(4);
+        assert.equal(context.oscillators.length, beforeRapidHits + 4, "pickup SFX should fire again after cooldown");
+        audio.playDrain();
+        audio.playChoke();
+        assert.equal(bufferSources.length, bufferCountBeforeSfx, "road-collision SFX should use clean filtered synthesis instead of harsh sample clips");
     } finally {
         if (originalWindow === undefined) delete globalThis.window;
         else globalThis.window = originalWindow;

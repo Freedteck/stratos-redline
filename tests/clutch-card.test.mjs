@@ -116,7 +116,7 @@ test("renders requested card content and defines zero-attempt accuracy as zero",
         kind === "fillRect" && x === 0 && y === 0 &&
         width === CLUTCH_CARD_WIDTH && height === CLUTCH_CARD_HEIGHT
     ));
-    assert.ok(labels.includes("SKYLINE CLUTCH"));
+    assert.ok(labels.includes("STRATOS REDLINE"));
     assert.ok(labels.includes("C9"));
     assert.ok(labels.includes("CALCULATED BANKER"));
     assert.ok(labels.includes("ROOKIE"));
@@ -181,7 +181,7 @@ test("downloads an 800x420 PNG with a sanitized tag and removes the temporary li
     downloadClutchCard({ ...baseStats, hits: 1 }, "a-b!9", documentRef);
 
     assert.equal(links.length, 1);
-    assert.equal(links[0].download, "skyline-clutch-card.png");
+    assert.equal(links[0].download, "stratos-redline-card.png");
     assert.equal(links[0].href, "data:image/png;base64,card");
     assert.equal(links[0].clicked, true);
     assert.equal(links[0].removed, true);
@@ -229,7 +229,7 @@ test("shares the generated card image and caption when native file sharing is su
     const result = await sharing;
 
     assert.equal(result.status, "shared");
-    assert.equal(payload.files[0].name, "skyline-clutch-card.png");
+    assert.equal(payload.files[0].name, "stratos-redline-card.png");
     assert.match(payload.text, /ACE.*840/s);
     assert.match(payload.text, /ROOKIE.*RUN #\d{3}/);
     assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === "ACE"));
@@ -247,7 +247,7 @@ test("falls back to downloading the card and copying a caption when native shari
     assert.equal(result.copied, true);
     assert.match(copied, /PLY.*230/s);
     assert.equal(links.length, 1);
-    assert.equal(links[0].download, "skyline-clutch-card.png");
+    assert.equal(links[0].download, "stratos-redline-card.png");
     assert.equal(links[0].clicked, true);
     assert.equal(links[0].removed, true);
 });

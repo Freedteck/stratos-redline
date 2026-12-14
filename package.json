@@ -1,9 +1,9 @@
 {
-  "name": "skyline-clutch",
+  "name": "stratos-redline",
   "private": true,
   "version": "1.0.0",
   "license": "MIT",
-  "description": "2.5D three-lane risk-vs-greed arcade booth racer built for the Cloud9 x JetBrains Sky's the Limit Hackathon (Category 3: Event Mini Game).",
+  "description": "STRATOS REDLINE — 2.5D three-lane arcade booth racer built for the Cloud9 x JetBrains Sky's the Limit Hackathon (Category 3: Event Mini Game).",
   "type": "module",
   "scripts": {
     "dev": "vite",

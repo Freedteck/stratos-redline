@@ -213,24 +213,20 @@ function createController() {
     };
 }
 
-test("highway HUD stays unboxed and stage/multiplier accents evolve with the run", () => {
+test("highway cockpit HUD renders telemetry, speedometer, and stage/multiplier accents", () => {
     const fixture = createController();
     try {
         const { game, context, calls } = fixture;
         game.state.stage = 1;
         game.state.streak = 0;
-        renderHighway(context, game.state, 10, false);
+        renderHighway(context, game.state, 10, false, 540, 1, [], {
+            targetChaser: { rank: 4, tag: "SL1CK", score: 1060 },
+        });
         const stageOneFillStyles = calls.filter(([kind]) => kind === "fillRect").map((call) => call[5]);
         assert.ok(stageOneFillStyles.includes("#00aeef"));
-        for (const label of ["STAGE", "TIME", "BANKED", "AT-RISK", "MULT"]) {
-            assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === label));
+        for (const label of ["STAGE 1 / 3", "STRATOS RUSH", "TIME", "VAULT SCORE", "AT-RISK STACK", "MULT", "KM/H", "GEAR", "BEAT #4"]) {
+            assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === label), `Expected HUD label ${label}`);
         }
-        assert.ok(calls.some(([kind, x, y, width, height]) =>
-            kind === "fillRect" && x === 20 && y === 45 && width === 920 && height === 1
-        ));
-        assert.ok(!calls.some(([kind, x, y, width, height]) =>
-            kind === "fillRect" && x === 20 && y === 38 && width === 920 && height > 40
-        ));
 
         calls.length = 0;
         game.state.stage = 3;
@@ -238,7 +234,7 @@ test("highway HUD stays unboxed and stage/multiplier accents evolve with the run
         renderHighway(context, game.state, 12, false);
         const finalStageFillStyles = calls.filter(([kind]) => kind === "fillRect").map((call) => call[5]);
         assert.ok(finalStageFillStyles.includes("#ffbd55"));
-        assert.ok(finalStageFillStyles.includes("#ff6f91"));
+        assert.ok(finalStageFillStyles.includes("#ff536d"));
 
         calls.length = 0;
         game.state.transitionRemaining = 2.4;
@@ -246,7 +242,7 @@ test("highway HUD stays unboxed and stage/multiplier accents evolve with the run
         renderHighway(context, game.state, 12, false);
         assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === "STAGE 3: FINAL OVERDRIVE"));
         assert.ok(calls.some(([kind, x, y, width, height]) =>
-            kind === "fillRect" && width === 420 && height === 1 && x === 270
+            kind === "fillRect" && width === 460 && height === 2
         ));
         assert.ok(!calls.some(([kind]) => kind === "strokeRect"));
     } finally {
@@ -255,93 +251,52 @@ test("highway HUD stays unboxed and stage/multiplier accents evolve with the run
     }
 });
 
-test("attract and result styling keeps motion decorative, reduced-motion safe, and replay prominent", async () => {
+test("STRATOS REDLINE cabinet markup, styles, offline assets, and arena monitor stay intact", async () => {
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-    assert.doesNotMatch(html, /\.game-overlay\[data-phase="attract"\]::after|attract-light-run/);
-    assert.match(html, /@keyframes phase-gameover-in[\s\S]*?translateY\(18px\)/);
-    assert.match(html, /\.game-overlay\[data-phase="gameover"\]::before[\s\S]*?animation: result-breathe/);
-    assert.match(html, /<div class="attract-scene" aria-hidden="true">[\s\S]*?class="attract-road"[\s\S]*?class="attract-markings"[\s\S]*?<g class="attract-car-placement" transform="translate\(744 650\) scale\(0\.8\)">\s*<g class="attract-car">[\s\S]*?class="attract-exhaust"[\s\S]*?<section id="attractView"/);
-    assert.match(html, /\.game-overlay\[data-phase="attract"\] > \.attract-scene\s*\{[^}]*position: absolute;[^}]*display: block;/);
-    assert.match(html, /@media \(max-width: 768px\), \(orientation: portrait\)[\s\S]*?\.game-overlay\[data-phase="attract"\] > \.attract-scene\s*\{[^}]*height: 100dvh;/);
-    assert.match(html, /\.attract-markings\s*\{[^}]*animation: attract-road-scroll/);
-    assert.doesNotMatch(html, /attract-speed-lines|stroke-dasharray: 18 42|attract-light-run|repeating-linear-gradient\(90deg/);
-    assert.doesNotMatch(html, /M581 353 596 353 477 620 460 620|M850 353 865 353 1000 620 983 620/);
-    assert.match(html, /M720 358 720 560M713 358 631 560M727 358 809 560/);
-    assert.match(html, /@keyframes attract-car-cruise[\s\S]*?translateX\(-10%\)[\s\S]*?translateX\(10%\)[\s\S]*?rotate\(1\.7deg\)/);
-    assert.match(html, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.attract-car \{ animation: attract-car-cruise-reduced 5s ease-in-out infinite !important; \}/);
-    assert.match(html, /@keyframes attract-car-cruise-reduced[\s\S]*?translateX\(-7%\)[\s\S]*?translateX\(7%\)/);
-    assert.match(html, /\.attract-exhaust\s*\{[^}]*animation: attract-exhaust-thrust/);
-    assert.match(html, /\.game-overlay\[data-phase="attract"\] #attractView > #startBtn \{ animation-delay: 260ms; \}/);
-    assert.match(html, /#startBtn::before\s*\{[^}]*animation: start-button-sheen/);
-    const bodyStyles = html.match(/body\s*\{([^}]*)\}/)?.[1] ?? "";
-    assert.match(bodyStyles, /font-family: var\(--font-race\);/);
+    const css = await readFile(new URL("../src/cabinet.css", import.meta.url), "utf8");
+    assert.match(html, /<title>STRATOS REDLINE<\/title>/);
     assert.match(html, /<link rel="icon" type="image\/svg\+xml" href="\/favicon\.svg" \/>/);
-    assert.match(html, /--font-race: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", Bahnschrift, "Segoe UI", sans-serif;/);
-    assert.match(html, /--font-data: "JetBrains Mono", ui-monospace/);
-    assert.match(html, /Collect mint Energy Cores · Graze hazards for Near-Miss bonus/);
-    assert.match(html, /Cash out BEFORE 0\.0s — unbanked points wipe at the flag/);
-    assert.match(html, /id="newRacerBtn" type="button">NEW RACER<\/button>/);
+    assert.match(html, /<link rel="stylesheet" href="\/src\/cabinet\.css" \/>/);
+    assert.match(html, /src="\/logos\/jetbrains\.svg" alt="JetBrains"/);
+    assert.match(html, /src="\/logos\/cloud9\.svg" alt="Cloud9"/);
+    assert.match(html, /class="marquee-title">STRATOS REDLINE<\/h1>/);
+    assert.match(html, /id="startNameInput" type="text" maxlength="12"/);
+    assert.match(html, /id="startBtn" type="button"/);
+    assert.match(html, /id="countdownView" data-lights="1"/);
+    assert.match(html, /class="start-gantry"/);
+    assert.match(html, /id="newRacerBtn" type="button"/);
+    assert.match(html, /id="boothMonitor" hidden/);
+    assert.match(html, /id="boothPodium"/);
+    assert.match(html, /id="boothRecentRuns"/);
+    assert.match(html, /id="dailyLeaderAvatar"/);
+    assert.match(html, /href="\?board=1" target="_blank" rel="noopener"/);
+    for (const stat of ["maxStreak", "cashOuts", "accuracy", "unbankedLost"]) {
+        assert.match(html, new RegExp(`<strong id="${stat}">`));
+    }
+
+    assert.match(css, /font-family: "Russo One"/);
+    assert.match(css, /font-family: "Barlow Condensed"/);
+    assert.match(css, /font-family: "JetBrains Mono"/);
+    assert.match(css, /grid-template-columns: 44px minmax\(0, 1fr\) 64px 76px;/);
+    assert.match(css, /body\[data-view="board"\] > \.stage \{\s*display: none;/);
+    assert.match(css, /\.monitor-columns span:nth-child\(3\),\s*\.monitor-columns span:nth-child\(4\),[\s\S]*?text-align: right;/);
+    assert.match(css, /@media \(prefers-reduced-motion: reduce\)/);
+    assert.match(css, /#resetBoardBtn\s*\{[^}]*border: 1px solid/);
+
     for (const asset of [
         "../public/favicon.svg",
+        "../public/fonts/russo-one-400.woff2",
         "../public/fonts/barlow-condensed-700.woff2",
         "../public/fonts/barlow-condensed-900-italic.woff2",
         "../public/fonts/jetbrains-mono-700.woff2",
+        "../public/logos/cloud9.svg",
+        "../public/logos/jetbrains.svg",
+        "../public/audio/bgm-menu.ogg",
+        "../public/audio/bgm-race.ogg",
+        "../public/audio/engine-loop.ogg",
     ]) {
         await access(new URL(asset, import.meta.url));
     }
-    assert.match(html, /#attractView h1\s*\{[^}]*font-family: var\(--font-display\);[^}]*font-style: italic;/);
-    const startButtonStyles = html.match(/^        #startBtn \{([^}]*)\}/m)?.[1] ?? "";
-    assert.match(startButtonStyles, /width: min\(100%, 300px\);/);
-    assert.match(startButtonStyles, /min-height: 54px;/);
-    assert.match(html, /\.attract-car-placement \{\s*transform: translate\(744px, 650px\) scale\(0\.46\);[\s\S]*?transform-origin: 0 0;/);
-    assert.match(html, /\.attract-car \{\s*opacity: 0\.08;[\s\S]*?drop-shadow\(0 0 8px/);
-    assert.match(html, /\.attract-markings \{ display: none; \}/);
-    assert.match(html, /#startBtn \{\s*width: min\(100%, 260px\);\s*min-height: 50px;/);
-    assert.match(html, /<button id="startBtn" type="button">[\s\S]*?class="start-cta-mark"[\s\S]*?<strong>START RUN<\/strong>[\s\S]*?class="start-cta-arrow"/);
-    const stageStyles = html.match(/\.stage\s*\{([^}]*)\}/)?.[1] ?? "";
-    assert.match(stageStyles, /width: min\(100vw, calc\(100dvh \* 16 \/ 9\)\);/);
-    assert.match(stageStyles, /box-shadow: none;/);
-    assert.doesNotMatch(stageStyles, /border(?:-radius)?:/);
-    assert.doesNotMatch(html, /\.game-overlay\[data-phase="attract"\]\s*>\s*\.attract-scene\s*\{[^}]*display:\s*none/);
-    assert.match(html, /\.game-overlay\[data-phase="gameover"\] #gameoverView \.final-score-block[\s\S]*?animation: content-rise-in/);
-    assert.match(html, /\.game-overlay\[data-phase="gameover"\] #leaderboardList li[\s\S]*?animation: leaderboard-row-in/);
-    assert.match(html, /\.game-overlay\[data-phase="attract"\] #attractView > \*,[\s\S]*?\.attract-markings,[\s\S]*?animation: none(?: !important)?;/);
-    assert.match(html, /\.card-preview-frame::after \{ animation: none !important; \}/);
-    assert.doesNotMatch(html, /\.stat-card\s*\{[^}]*border/);
-    assert.doesNotMatch(html, /\.archetype-summary\s*\{[^}]*border/);
-    assert.doesNotMatch(html, /#leaderboardList li\s*\{[^}]*border-bottom/);
-    assert.match(html, /\.stage:has\(> #gameOverlay\[data-phase="playing"\]\) > #gameCanvas \{ animation: gameplay-reveal/);
-    assert.match(html, /@keyframes gameplay-reveal[\s\S]*?filter: brightness\(1\.3\)/);
-    assert.match(html, /@keyframes collector-sheen[\s\S]*?background-position: -110% 0/);
-    assert.match(html, /min-height: clamp\(56px, 12vw, 72px\)/);
-    assert.match(html, /min-height: min\(72vw, 58dvh\)/);
-    assert.match(html, /\.card-preview-frame::after[\s\S]*?animation: collector-sheen/);
-    assert.match(html, /grid-template-columns: 44px minmax\(0, 1fr\) 64px 76px;/);
-    assert.match(html, /\.stage:has\(> #gameOverlay\[data-phase="attract"\]\) > #gameCanvas,[\s\S]*?display: none;/);
-    assert.match(html, /<header class="utility-bar">\s*<!--[^]*?-->/);
-    assert.match(html, /data-logo-slot="jetbrains"[^>]*aria-label="JetBrains logo slot"/);
-    assert.match(html, /data-logo-slot="cloud9"[^>]*aria-label="Cloud9 logo slot"/);
-    assert.doesNotMatch(html, /<header class="utility-bar">\s*<span>SKYLINE CLUTCH/);
-    assert.ok(html.indexOf('id="playAgainBtn"') < html.indexOf('class="card-preview-frame"'));
-    assert.match(html, /<div class="card-actions">[\s\S]*?id="shareCardBtn"[\s\S]*?id="downloadCardBtn"[\s\S]*?id="shareStatus"/);
-    assert.match(html, /<p class="start-hint">SPACE TO START · CLICK TO RACE<\/p>/);
-    assert.match(html, /id="startNameInput" type="text" maxlength="12"/);
-    assert.match(html, /<strong>YOUR RACER ID<\/strong>/);
-    assert.doesNotMatch(html, /OPTIONAL · BLANK GETS A UNIQUE CALLSIGN/);
-    assert.match(html, /#leaderboardList li\.empty-board\s*\{[^}]*min-height: clamp\(180px, 27\.25cqw, 270px\);/);
-    assert.match(html, /#leaderboardList li\.empty-board\s*\{[^}]*display: flex;/);
-    assert.match(html, /#leaderboardList li\.empty-board \{ min-height: 394px; \}/);
-    assert.match(html, /EDIT RACER ID <small>UPDATES YOUR SCORE \+ CARD LIVE<\/small>/);
-    assert.match(html, /id="dailyLeaderAvatar"/);
-    assert.match(html, /\.monitor-avatar\s*\{/);
-    assert.match(html, /#resetBoardBtn\s*\{[^}]*border: 1px solid rgba\(148, 185, 217, 0\.5\)/);
-    for (const stat of ["maxStreak", "hits", "chokes", "cashOuts", "accuracy", "unbankedLost"]) {
-        assert.match(html, new RegExp(`<strong id="${stat}">`));
-    }
-    assert.match(html, /href="\?board=1" target="_blank" rel="noopener"/);
-    assert.match(html, /id="boothMonitor" class="booth-monitor" hidden/);
-    assert.match(html, /body\[data-view="board"\] > \.stage \{ display: none; \}/);
-    assert.match(html, /\.monitor-columns span:nth-child\(3\),\s*\.monitor-columns span:nth-child\(4\)\s*\{\s*text-align: right;/);
 });
 
 test("menu music unlocks on interaction, runs through countdown/results, and steering does not restart it", () => {
@@ -523,10 +478,10 @@ test("shares the generated run image from gameover and exposes the native-share 
         fixture.ui.shareCardBtn.click();
         await new Promise((resolve) => setImmediate(resolve));
 
-        assert.equal(fixture.sharedPayload.title, "SKYLINE CLUTCH");
-        assert.equal(fixture.sharedPayload.files[0].name, "skyline-clutch-card.png");
+        assert.equal(fixture.sharedPayload.title, "STRATOS REDLINE");
+        assert.equal(fixture.sharedPayload.files[0].name, "stratos-redline-card.png");
         assert.match(fixture.sharedPayload.text, /RACER-\d+.*840/s);
-        assert.equal(fixture.ui.shareStatus.textContent, "CLUTCH CARD SHARED");
+        assert.equal(fixture.ui.shareStatus.textContent, "COLLECTOR CARD SHARED");
     } finally {
         fixture.restoreStorage();
     }
@@ -616,7 +571,7 @@ test("logs one gameover summary, auto-saves once, and updates the saved racer na
         });
         fixture.activateWindow();
         fixture.game.render(80);
-        assert.ok(fixture.calls.some(([kind, text]) => kind === "fillText" && text === "STAGE"));
+        assert.ok(fixture.calls.some(([kind, text]) => kind === "fillText" && text === "VAULT SCORE"));
         assert.equal(fixture.ui.finalScore.textContent, "700");
         const savedEntries = JSON.parse(fixture.values.get("skyline_clutch_leaderboard_v1"));
         assert.equal(savedEntries.length, 1);
@@ -751,9 +706,45 @@ test("renders near-miss callouts and triggers final-8s finish-line cash-out alar
         assert.equal(fixture.cashOutBtn.dataset.urgent, "true");
         assert.ok(fixture.audioEvents.includes("finish-warning"));
         assert.ok(fixture.calls.some(([kind, text]) =>
-            kind === "fillText" && /FINISH IN 5s — CASH OUT 450 NOW!/.test(text)
+            kind === "fillText" && /FINISH IN 5s — BANK 450 NOW!/.test(text)
         ));
     } finally {
+        fixture.restoreWindow();
+        fixture.restoreStorage();
+    }
+});
+
+test("runs live attract demo-bot, F1 5-light countdown progression, and Space replay on gameover", () => {
+    const fixture = createController();
+    const originalInfo = console.info;
+    console.info = () => {};
+    try {
+        fixture.activateWindow();
+        fixture.game.update(0.5, 0.5);
+        fixture.game.render(0.5);
+        assert.equal(fixture.game.state.timeRemaining, 75);
+        assert.ok(!fixture.calls.some(([kind, text]) => kind === "fillText" && text === "VAULT SCORE"));
+
+        fixture.game.startRun();
+        assert.equal(fixture.ui.countdownView.dataset.lights, "1");
+        fixture.game.update(0.8, 1.3);
+        assert.equal(fixture.ui.countdownView.dataset.lights, "3");
+        fixture.game.update(0.8, 2.1);
+        assert.equal(fixture.ui.countdownView.dataset.lights, "5");
+        fixture.game.update(0.8, 2.9);
+        assert.equal(fixture.ui.countdownView.dataset.lights, "go");
+        fixture.game.update(0.7, 3.6);
+        assert.equal(fixture.game.phase, "playing");
+
+        fixture.game.state.timeRemaining = 0;
+        fixture.game.update(0.01, 3.61);
+        assert.equal(fixture.game.phase, "gameover");
+
+        const keydown = fixture.windowListeners.keydown[0];
+        keydown({ key: " ", code: "Space", target: null, preventDefault() {} });
+        assert.equal(fixture.game.phase, "countdown");
+    } finally {
+        console.info = originalInfo;
         fixture.restoreWindow();
         fixture.restoreStorage();
     }

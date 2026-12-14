@@ -3,6 +3,7 @@ import {
     getDailyRuns,
     getLeaderboard,
     LEADERBOARD_STORAGE_KEY,
+    MONITOR_LEADERBOARD_LIMIT,
     type LeaderboardEntry,
 } from "./leaderboard.ts";
 import { createRacerAvatarDataUrl } from "./racerAvatar.ts";
@@ -13,7 +14,9 @@ interface BoothMonitorUI {
     dailyLeaderScore: HTMLElement;
     dailyLeaderStreak: HTMLElement;
     dailyLeaderLabel: HTMLElement;
+    podium: HTMLElement | null;
     boardList: HTMLOListElement;
+    recentRuns: HTMLElement | null;
     liveStatus: HTMLElement;
 }
 
@@ -50,6 +53,68 @@ function pickDailyLeader(
     return candidates[0];
 }
 
+function renderPodium(
+    podiumEl: HTMLElement,
+    documentRef: Document,
+    entries: LeaderboardEntry[],
+    dailyLeaderId: string | undefined
+): void {
+    const topThree = entries.slice(0, 3);
+    if (topThree.length === 0) {
+        const empty = documentRef.createElement("div");
+        empty.className = "podium-empty";
+        empty.textContent = "PODIUM OPEN · SET THE PACE";
+        podiumEl.replaceChildren(empty);
+        return;
+    }
+    const cards = topThree.map((entry, index) => {
+        const card = documentRef.createElement("article");
+        const rank = index + 1;
+        card.className = `podium-card podium-rank-${rank}${entry.id === dailyLeaderId ? " is-daily-leader" : ""}`;
+        card.dataset.entryId = entry.id;
+        const badge = createCell(documentRef, "podium-rank", `#${rank}`);
+        const avatar = documentRef.createElement("img");
+        avatar.className = "podium-avatar";
+        avatar.alt = "";
+        avatar.src = createRacerAvatarDataUrl(entry.tag);
+        const tag = createCell(documentRef, "podium-tag", entry.tag);
+        const score = createCell(documentRef, "podium-score", String(entry.score));
+        const streak = createCell(documentRef, "podium-streak", `${entry.maxStreak}x STREAK`);
+        card.append(badge, avatar, tag, score, streak);
+        return card;
+    });
+    podiumEl.replaceChildren(...cards);
+}
+
+function renderRecentRuns(
+    recentEl: HTMLElement,
+    documentRef: Document,
+    dailyRuns: LeaderboardEntry[]
+): void {
+    const recent = [...dailyRuns]
+        .filter((item) => !item.id.startsWith("seed-"))
+        .sort((a, b) => b.createdAt - a.createdAt)
+        .slice(0, 5);
+    if (recent.length === 0) {
+        const empty = createCell(documentRef, "recent-empty", "AWAITING FIRST LIVE BOOTH FINISH TODAY");
+        recentEl.replaceChildren(empty);
+        return;
+    }
+    const chips = recent.map((entry) => {
+        const chip = documentRef.createElement("span");
+        chip.className = "recent-run-chip";
+        chip.dataset.entryId = entry.id;
+        const avatar = documentRef.createElement("img");
+        avatar.className = "recent-run-avatar";
+        avatar.alt = "";
+        avatar.src = createRacerAvatarDataUrl(entry.tag);
+        const label = createCell(documentRef, "recent-run-text", `${entry.tag} · ${entry.score} (${entry.maxStreak}x)`);
+        chip.append(avatar, label);
+        return chip;
+    });
+    recentEl.replaceChildren(...chips);
+}
+
 function renderEntries(
     ui: BoothMonitorUI,
     documentRef: Document,
@@ -65,7 +130,17 @@ function renderEntries(
     ui.dailyLeaderStreak.textContent = dailyLeader ? `${dailyLeader.maxStreak}x STREAK` : "NO RUNS LOGGED TODAY";
     ui.dailyLeaderLabel.textContent = dailyLeader ? "TODAY'S FASTEST DRIVER" : "DAILY LEADER · AWAITS A NEW RUN";
 
-    const rows = entries.map((entry, index) => {
+    if (ui.podium) {
+        renderPodium(ui.podium, documentRef, entries, dailyLeader?.id);
+    }
+    if (ui.recentRuns) {
+        renderRecentRuns(ui.recentRuns, documentRef, dailyRuns);
+    }
+
+    const startIndex = ui.podium ? 3 : 0;
+    const listEntries = entries.slice(startIndex);
+    const rows = listEntries.map((entry, offset) => {
+        const index = startIndex + offset;
         const row = documentRef.createElement("li");
         row.className = index === 0
             ? "monitor-row is-top-run"
@@ -92,7 +167,7 @@ function renderEntries(
     if (rows.length === 0) {
         const empty = documentRef.createElement("li");
         empty.className = "monitor-empty";
-        empty.textContent = "READY FOR THE FIRST RUN";
+        empty.textContent = entries.length > 0 ? "TOP 3 PODIUM LOCKED · CHALLENGERS NEEDED" : "READY FOR THE FIRST RUN";
         rows.push(empty);
     }
     ui.boardList.replaceChildren(...rows);
@@ -107,14 +182,16 @@ export function mountBoothMonitor(documentRef: Document = document, windowRef: W
         dailyLeaderScore: documentRef.getElementById("dailyLeaderScore")!,
         dailyLeaderStreak: documentRef.getElementById("dailyLeaderStreak")!,
         dailyLeaderLabel: documentRef.getElementById("dailyLeaderLabel")!,
+        podium: documentRef.getElementById("boothPodium"),
         boardList: documentRef.getElementById("boothBoardList") as HTMLOListElement,
+        recentRuns: documentRef.getElementById("boothRecentRuns"),
         liveStatus: documentRef.getElementById("boothBoardStatus")!,
     };
     let lastSnapshot = "";
 
     const refresh = () => {
         const now = new Date();
-        const entries = getLeaderboard();
+        const entries = getLeaderboard(MONITOR_LEADERBOARD_LIMIT);
         const dailyRuns = getDailyRuns(now);
         const snapshot = `${now.toDateString()}:${JSON.stringify(entries)}:${JSON.stringify(dailyRuns)}`;
         if (snapshot === lastSnapshot) return;

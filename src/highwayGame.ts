@@ -8,8 +8,9 @@ import {
     recordScore,
     sanitizeRacerName,
     updateScoreTag,
+    type LeaderboardEntry,
 } from "./leaderboard";
-import { HighwaySimulation, type HighwayEvent, type HighwayState } from "./highway";
+import { computeAttractSteering, HighwaySimulation, type HighwayEvent, type HighwayState } from "./highway";
 import { HIGHWAY_CONTACT_EFFECT_LIFETIME_SEC, renderHighway, type HighwayContactEffect } from "./highwayRenderer";
 import { createRacerAvatarDataUrl } from "./racerAvatar";
 
@@ -60,11 +61,14 @@ interface TouchStart {
 export class SkylineClutchGraybox {
     private readonly ctx: CanvasRenderingContext2D;
     private readonly simulation = new HighwaySimulation();
+    private readonly demoSimulation = new HighwaySimulation();
     private readonly canvas: HTMLCanvasElement;
     private readonly cashOutBtn: HTMLButtonElement;
     private readonly audio: GrayboxAudio;
     private readonly ui: BoothUI;
     private readonly contactEffects: HighwayContactEffect[] = [];
+    private readonly demoContactEffects: HighwayContactEffect[] = [];
+    private cachedLeaderboard: LeaderboardEntry[] = [];
     private logicalHeight = 540;
     private lastFrameTime = 0;
     private rafId: number | null = null;
@@ -134,6 +138,7 @@ export class SkylineClutchGraybox {
         if (this.phase === "playing") {
             this.simulation.step(elapsed, this.logicalHeight);
             this.audio.updateMusic(this.state.stage);
+            this.audio.updateEngine?.(this.state.speed, this.state.streak, this.state.steering);
             this.processEvents();
             this.syncCashOutUrgency();
             if (this.state.timeRemaining > 0 && this.state.timeRemaining <= 5 && this.state.pendingPoints > 0) {
@@ -148,7 +153,9 @@ export class SkylineClutchGraybox {
             }
         } else {
             this.audio.updateMenuMusic();
-            if (this.phase === "countdown") {
+            if (this.phase === "attract") {
+                this.updateAttractDemo(elapsed);
+            } else if (this.phase === "countdown") {
                 this.updateCountdown(elapsed);
             } else if (this.phase === "gameover") {
                 this.gameoverInactivity = Math.max(0, this.gameoverInactivity - elapsed);
@@ -160,7 +167,58 @@ export class SkylineClutchGraybox {
         }
     }
 
+    private updateAttractDemo(dt: number): void {
+        const step = Math.min(dt, 0.1);
+        const decision = computeAttractSteering(this.demoSimulation.state);
+        if (decision.targetLane !== this.demoSimulation.state.lane) {
+            this.demoSimulation.setLane(decision.targetLane);
+        }
+        if (decision.shouldCashOut) {
+            this.demoSimulation.cashOut();
+        }
+        this.demoSimulation.step(step, this.logicalHeight);
+        this.demoSimulation.drainEvents().forEach((event) => {
+            if (event.type !== "cashOut") {
+                this.demoContactEffects.push({
+                    type: event.type,
+                    x: event.contact.x,
+                    y: event.contact.y,
+                    points: event.type === "pickup" || event.type === "nearMiss" ? event.points : 0,
+                    lostPoints: event.type === "pickup" || event.type === "nearMiss" ? 0 : event.lostPoints,
+                    age: 0,
+                });
+            }
+        });
+        if (this.demoSimulation.state.timeRemaining <= 0) {
+            this.demoSimulation.reset();
+            this.demoContactEffects.length = 0;
+        }
+    }
+
+    private getTargetChaser(): { rank: number; tag: string; score: number } | null {
+        const entries = this.cachedLeaderboard;
+        for (let i = entries.length - 1; i >= 0; i--) {
+            if (entries[i].score > this.state.totalScore) {
+                return { rank: i + 1, tag: entries[i].tag, score: entries[i].score };
+            }
+        }
+        return null;
+    }
+
     public render(nowSec: number): void {
+        if (this.phase === "attract") {
+            renderHighway(
+                this.ctx,
+                this.demoSimulation.state,
+                nowSec,
+                this.isCompactViewport(),
+                this.logicalHeight,
+                this.getUnitScale(),
+                this.demoContactEffects,
+                { demoMode: true }
+            );
+            return;
+        }
         renderHighway(
             this.ctx,
             this.state,
@@ -168,7 +226,8 @@ export class SkylineClutchGraybox {
             this.isCompactViewport(),
             this.logicalHeight,
             this.getUnitScale(),
-            this.contactEffects
+            this.contactEffects,
+            { targetChaser: this.getTargetChaser() }
         );
     }
 
@@ -210,14 +269,22 @@ export class SkylineClutchGraybox {
 
     public moveLane(direction: -1 | 1): void {
         if (this.phase === "playing") {
+            const prevLane = this.state.lane;
             this.simulation.shiftLane(direction);
+            if (this.state.lane !== prevLane) {
+                this.audio.playSteer?.();
+            }
             this.syncLaneButtons();
         }
     }
 
     public setLane(lane: number): void {
         if (this.phase === "playing") {
+            const prevLane = this.state.lane;
             this.simulation.setLane(lane);
+            if (this.state.lane !== prevLane) {
+                this.audio.playSteer?.();
+            }
             this.syncLaneButtons();
         }
     }
@@ -296,6 +363,9 @@ export class SkylineClutchGraybox {
         this.clearRunSession();
         this.phase = "countdown";
         this.ui.countdownLabel.textContent = this.countdownCue;
+        if (this.ui.countdownView.dataset) {
+            this.ui.countdownView.dataset.lights = "1";
+        }
         this.audio.playCountdown();
         this.syncUi();
     }
@@ -333,6 +403,9 @@ export class SkylineClutchGraybox {
         if (cue !== this.countdownCue) {
             this.countdownCue = cue;
             this.ui.countdownLabel.textContent = cue;
+            if (this.ui.countdownView.dataset) {
+                this.ui.countdownView.dataset.lights = cue === "3" ? "1" : cue === "2" ? "3" : cue === "1" ? "5" : "go";
+            }
             this.audio.playCountdown(cue === "GO!");
         }
         if (this.countdownElapsed >= 3) {
@@ -342,6 +415,7 @@ export class SkylineClutchGraybox {
             this.syncUi();
             this.simulation.step(gameplayElapsed, this.logicalHeight);
             this.audio.updateMusic(this.state.stage);
+            this.audio.updateEngine?.(this.state.speed, this.state.streak, this.state.steering);
             this.processEvents();
             this.syncCashOutUrgency();
             if (this.state.timeRemaining <= 0) {
@@ -367,10 +441,12 @@ export class SkylineClutchGraybox {
     }
 
     private updateContactEffects(dt: number): void {
-        this.contactEffects.forEach((effect) => { effect.age += dt; });
-        for (let index = this.contactEffects.length - 1; index >= 0; index--) {
-            if (this.contactEffects[index].age >= HIGHWAY_CONTACT_EFFECT_LIFETIME_SEC) {
-                this.contactEffects.splice(index, 1);
+        for (const list of [this.contactEffects, this.demoContactEffects]) {
+            list.forEach((effect) => { effect.age += dt; });
+            for (let index = list.length - 1; index >= 0; index--) {
+                if (list[index].age >= HIGHWAY_CONTACT_EFFECT_LIFETIME_SEC) {
+                    list.splice(index, 1);
+                }
             }
         }
     }
@@ -464,6 +540,7 @@ export class SkylineClutchGraybox {
 
     private refreshLeaderboard(animateRows = true): void {
         const entries = getLeaderboard();
+        this.cachedLeaderboard = entries;
         const list = this.ui.leaderboardList;
         list.replaceChildren();
         if (entries.length === 0) {
@@ -623,21 +700,21 @@ export class SkylineClutchGraybox {
     private async shareCard(): Promise<void> {
         this.noteGameoverActivity();
         if (this.phase !== "gameover") return;
-        this.ui.shareStatus.textContent = "PREPARING CLUTCH CARD…";
+        this.ui.shareStatus.textContent = "PREPARING COLLECTOR CARD…";
         try {
             const documentRef = this.canvas.ownerDocument;
             const navigatorRef = (documentRef.defaultView?.navigator as ClutchCardShareNavigator | undefined) ?? navigator;
             const result = await shareClutchCard(this.getRunStats(), this.getActiveCardName(), documentRef, navigatorRef);
             if (this.phase !== "gameover") return;
             this.ui.shareStatus.textContent = result.status === "shared"
-                ? "CLUTCH CARD SHARED"
+                ? "COLLECTOR CARD SHARED"
                 : result.status === "cancelled"
                     ? "SHARE CANCELLED"
                     : result.copied
                         ? "PNG DOWNLOADED · CAPTION COPIED"
                         : "PNG DOWNLOADED · COPY CAPTION MANUALLY";
         } catch {
-            this.ui.shareStatus.textContent = "COULD NOT SHARE CLUTCH CARD";
+            this.ui.shareStatus.textContent = "COULD NOT SHARE COLLECTOR CARD";
         }
     }
 
@@ -647,11 +724,18 @@ export class SkylineClutchGraybox {
 
     private bindEvents(): void {
         window.addEventListener("resize", () => this.resizeCanvas());
-        window.addEventListener("pointerdown", () => {
-            if (!this.menuAudioUnlocked) this.activateMenuAudio();
-        }, { once: true, capture: true });
+        const unlockOnGesture = () => {
+            if (!this.menuAudioUnlocked || this.audio.isSuspended?.()) {
+                if (this.phase === "playing") {
+                    this.audio.unlock?.();
+                } else {
+                    this.activateMenuAudio();
+                }
+            }
+        };
+        window.addEventListener("pointerdown", unlockOnGesture, { capture: true });
         window.addEventListener("keydown", (event: KeyboardEvent) => {
-            if (!this.menuAudioUnlocked) this.activateMenuAudio();
+            unlockOnGesture();
             const target = event.target as HTMLElement | null;
             if (target?.closest?.("input, button, textarea, select, [contenteditable='true']")) return;
             const key = event.key.toLowerCase();
@@ -662,6 +746,9 @@ export class SkylineClutchGraybox {
                 } else if (this.phase === "playing") {
                     event.preventDefault();
                     this.cashOut();
+                } else if (this.phase === "gameover") {
+                    event.preventDefault();
+                    this.playAgain();
                 }
             } else if (key === "arrowleft" || key === "a") {
                 event.preventDefault();

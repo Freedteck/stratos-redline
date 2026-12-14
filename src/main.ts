@@ -5,7 +5,7 @@ import { SkylineClutchGraybox } from "./highwayGame";
 
 if (new URLSearchParams(window.location.search).get("board") === "1") {
     document.body.dataset.view = "board";
-    document.title = "BOOTH LIVE LEADERBOARD · SKYLINE CLUTCH";
+    document.title = "LIVE ARENA LEADERBOARD · STRATOS REDLINE";
     mountBoothMonitor();
 } else {
     const canvas = document.getElementById("gameCanvas") as HTMLCanvasElement;
@@ -51,13 +51,29 @@ if (new URLSearchParams(window.location.search).get("board") === "1") {
     const audio = new GrayboxAudio();
     const game = new SkylineClutchGraybox(canvas, cashOutBtn, audio, boothUI);
 
-    muteBtn.addEventListener("click", () => {
-        const nextMuted = !audio.isMuted();
-        audio.setMuted(nextMuted);
-        syncAudioToggle(muteBtn, nextMuted);
+    const updateMuteButton = () => {
+        syncAudioToggle(muteBtn, audio.isMuted(), audio.isSuspended());
+    };
+
+    audio.onStateChange(() => {
+        updateMuteButton();
     });
 
-    syncAudioToggle(muteBtn, audio.isMuted());
+    muteBtn.addEventListener("click", () => {
+        if (!audio.isMuted() && audio.isSuspended()) {
+            audio.unlock();
+            if (game.phase === "attract" || game.phase === "gameover") {
+                audio.startMenuMusic();
+            }
+            updateMuteButton();
+            return;
+        }
+        const nextMuted = !audio.isMuted();
+        audio.setMuted(nextMuted);
+        updateMuteButton();
+    });
+
+    updateMuteButton();
 
     restartBtn.addEventListener("click", () => {
         game.restart();

@@ -38,6 +38,38 @@ function sanitizeTag(tag: string | undefined): string {
     return sanitizeRacerName(tag) || "RACER";
 }
 
+function findLoadedLogo(srcSuffix: string): HTMLImageElement | null {
+    if (typeof document === "undefined" || typeof document.querySelectorAll !== "function") {
+        return null;
+    }
+    const imgs = document.querySelectorAll("img");
+    for (let i = 0; i < imgs.length; i++) {
+        const img = imgs[i] as HTMLImageElement;
+        const src = img.getAttribute?.("src") ?? img.src ?? "";
+        if (src.includes(srcSuffix) && img.complete && img.naturalWidth > 0 && img.naturalHeight > 0) {
+            return img;
+        }
+    }
+    return null;
+}
+
+function drawSupercarWatermark(ctx: CanvasRenderingContext2D, accent: string): void {
+    ctx.save();
+    ctx.globalAlpha = 0.08;
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(528, 336);
+    ctx.lineTo(564, 306);
+    ctx.lineTo(632, 294);
+    ctx.lineTo(712, 300);
+    ctx.lineTo(758, 326);
+    ctx.lineTo(766, 344);
+    ctx.lineTo(520, 344);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+}
+
 export function renderClutchCard(
     ctx: CanvasRenderingContext2D,
     stats: RunStats,
@@ -49,9 +81,9 @@ export function renderClutchCard(
     const playerTag = sanitizeTag(tag);
 
     const background = ctx.createLinearGradient(0, 0, CLUTCH_CARD_WIDTH, CLUTCH_CARD_HEIGHT);
-    background.addColorStop(0, "#081322");
-    background.addColorStop(0.52, "#10243a");
-    background.addColorStop(1, "#07101d");
+    background.addColorStop(0, "#06101e");
+    background.addColorStop(0.52, "#0f2339");
+    background.addColorStop(1, "#050d18");
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, CLUTCH_CARD_WIDTH, CLUTCH_CARD_HEIGHT);
     const detailWash = ctx.createLinearGradient(500, 0, 800, CLUTCH_CARD_HEIGHT);
@@ -70,76 +102,95 @@ export function renderClutchCard(
     ctx.shadowBlur = 16;
     ctx.strokeRect(8, 8, 784, 404);
     ctx.shadowBlur = 0;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.26)";
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.24)";
     ctx.lineWidth = 1;
     ctx.strokeRect(19, 19, 762, 382);
     ctx.restore();
 
-    const sheen = ctx.createLinearGradient(0, 0, 430, 250);
-    sheen.addColorStop(0, "rgba(255, 255, 255, 0.13)");
-    sheen.addColorStop(0.24, "rgba(255, 255, 255, 0.035)");
+    const sheen = ctx.createLinearGradient(0, 0, 440, 260);
+    sheen.addColorStop(0, "rgba(255, 255, 255, 0.14)");
+    sheen.addColorStop(0.24, "rgba(255, 255, 255, 0.04)");
     sheen.addColorStop(0.55, "rgba(255, 255, 255, 0)");
     ctx.fillStyle = sheen;
     ctx.fillRect(20, 20, 760, 210);
-    ctx.fillStyle = rarity.accent;
-    ctx.globalAlpha = 0.9;
-    ctx.fillRect(20, 20, 7, 380);
-    ctx.globalAlpha = 0.36;
-    for (let index = 0; index < 7; index++) ctx.fillRect(514 + index * 40, 116, 1, 246);
-    ctx.globalAlpha = 1;
-    ctx.fillStyle = "rgba(255, 255, 255, 0.3)";
-    ctx.fillRect(48, 94, 704, 1);
-    ctx.fillRect(48, 366, 704, 1);
 
+    // Diagonal holographic speed stripes
+    ctx.save();
+    ctx.globalAlpha = 0.08;
+    ctx.fillStyle = rarity.accent;
+    for (let i = 0; i < 4; i++) {
+        ctx.beginPath();
+        const x = 492 + i * 28;
+        ctx.moveTo(x + 28, 20);
+        ctx.lineTo(x + 38, 20);
+        ctx.lineTo(x - 12, 366);
+        ctx.lineTo(x - 22, 366);
+        ctx.closePath();
+        ctx.fill();
+    }
+    ctx.restore();
+
+    drawSupercarWatermark(ctx, rarity.accent);
+
+    ctx.fillStyle = rarity.accent;
+    ctx.globalAlpha = 0.92;
+    ctx.fillRect(20, 20, 7, 380);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "rgba(255, 255, 255, 0.28)";
+    ctx.fillRect(48, 94, 704, 1);
+    ctx.fillRect(48, 364, 704, 1);
+
+    const displayFont = '"Russo One", "Barlow Condensed", Impact, sans-serif';
+    const raceFont = '"Barlow Condensed", "Arial Narrow", sans-serif';
     const monoFont = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 22px ${monoFont}`;
+    ctx.font = `400 26px ${displayFont}`;
     ctx.shadowColor = rarity.accent;
     ctx.shadowBlur = 12;
-    ctx.fillText("SKYLINE CLUTCH", 48, 55);
+    ctx.fillText("STRATOS REDLINE", 48, 56);
     ctx.shadowBlur = 0;
     ctx.fillStyle = "#9fb2c8";
-    ctx.font = `700 11px ${monoFont}`;
-    ctx.fillText("COLLECTOR DROP  /  END OF RUN", 48, 76);
+    ctx.font = `italic 800 12px ${raceFont}`;
+    ctx.fillText("OFFICIAL BOOTH COLLECTOR CARD  //  RIDE THE REDLINE", 48, 78);
 
     const rarityBadge = ctx.createLinearGradient(524, 0, 756, 0);
     rarityBadge.addColorStop(0, `${rarity.palette[0]}aa`);
     rarityBadge.addColorStop(0.52, `${rarity.palette[1]}66`);
     rarityBadge.addColorStop(1, `${rarity.palette[rarity.palette.length - 1]}aa`);
     ctx.fillStyle = rarityBadge;
-    ctx.fillRect(524, 35, 228, 39);
+    ctx.fillRect(524, 34, 228, 42);
     ctx.strokeStyle = border;
     ctx.lineWidth = 1.5;
-    ctx.strokeRect(524, 35, 228, 39);
+    ctx.strokeRect(524, 34, 228, 42);
     ctx.fillStyle = "#06111e";
-    ctx.font = `900 10px ${monoFont}`;
-    ctx.fillText("RARITY", 538, 51);
+    ctx.font = `800 10px ${monoFont}`;
+    ctx.fillText("TIER / RARITY", 538, 50);
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 17px ${monoFont}`;
-    ctx.fillText(rarity.title, 538, 67);
+    ctx.font = `400 18px ${displayFont}`;
+    ctx.fillText(rarity.title, 538, 69);
 
-    renderRacerAvatar(ctx, playerTag, 55, 119, 82);
+    renderRacerAvatar(ctx, playerTag, 55, 118, 82);
     ctx.fillStyle = "#9fb2c8";
-    ctx.font = `800 11px ${monoFont}`;
-    ctx.fillText("RACER / DRIVER ID", 154, 134);
+    ctx.font = `italic 800 12px ${raceFont}`;
+    ctx.fillText("DRIVER CALLSIGN", 154, 134);
     ctx.fillStyle = "#ffffff";
-    ctx.font = `900 39px ${monoFont}`;
-    ctx.fillText(playerTag, 154, 178, 350);
+    ctx.font = `400 36px ${displayFont}`;
+    ctx.fillText(playerTag, 154, 178, 340);
 
     ctx.fillStyle = rarity.accent;
-    ctx.font = `900 24px ${monoFont}`;
-    ctx.fillText(archetype.title, 58, 227);
+    ctx.font = `italic 900 26px ${raceFont}`;
+    ctx.fillText(archetype.title, 58, 228);
     ctx.fillStyle = "#c6d3e2";
-    ctx.font = `500 15px ${monoFont}`;
-    ctx.fillText(archetype.subtitle, 58, 254, 405);
+    ctx.font = `600 16px ${raceFont}`;
+    ctx.fillText(archetype.subtitle, 58, 253, 410);
 
     ctx.fillStyle = "#7f94ac";
-    ctx.font = `800 12px ${monoFont}`;
-    ctx.fillText("FINAL SCORE", 58, 302);
+    ctx.font = `italic 800 13px ${raceFont}`;
+    ctx.fillText("VAULT FINAL SCORE", 58, 298);
     ctx.fillStyle = "#ffffff";
     const score = String(stats.totalScore);
-    ctx.font = `900 ${Math.min(48, 370 / (score.length * 0.66))}px ${monoFont}`;
-    ctx.fillText(score, 58, 354);
+    ctx.font = `400 ${Math.min(50, 370 / (score.length * 0.62))}px ${displayFont}`;
+    ctx.fillText(score, 58, 349);
 
     const metrics = [
         ["BEST STREAK", String(stats.maxStreak)],
@@ -149,28 +200,43 @@ export function renderClutchCard(
     ];
     metrics.forEach(([label, value], index) => {
         const x = 526 + (index % 2) * 119;
-        const y = 158 + Math.floor(index / 2) * 105;
+        const y = 156 + Math.floor(index / 2) * 102;
         ctx.fillStyle = "#7f94ac";
-        ctx.font = `800 10px ${monoFont}`;
+        ctx.font = `italic 800 11px ${raceFont}`;
         ctx.fillText(label, x, y);
         ctx.fillStyle = "#ffffff";
-        ctx.font = `900 23px ${monoFont}`;
-        ctx.fillText(value, x, y + 34);
+        ctx.font = `400 24px ${displayFont}`;
+        ctx.fillText(value, x, y + 32);
         ctx.fillStyle = rarity.accent;
-        ctx.globalAlpha = 0.75;
-        ctx.fillRect(x, y + 47, 62, 2);
+        ctx.globalAlpha = 0.78;
+        ctx.fillRect(x, y + 44, 62, 2);
         ctx.globalAlpha = 1;
     });
 
-    ctx.fillStyle = "#8296ad";
-    ctx.font = `500 11px ${monoFont}`;
-    ctx.fillText("BANK SMART. STAY CLUTCH.", 58, 390);
+    // Sponsor logos (real local SVGs when loaded in browser, clean text fallback in headless Node)
+    const jbLogo = findLoadedLogo("/logos/jetbrains.svg");
+    const c9Logo = findLoadedLogo("/logos/cloud9.svg");
+    if (typeof ctx.drawImage === "function" && jbLogo && c9Logo) {
+        const logoH = 20;
+        const jbW = logoH * (jbLogo.naturalWidth / jbLogo.naturalHeight);
+        const c9W = logoH * (c9Logo.naturalWidth / c9Logo.naturalHeight);
+        ctx.drawImage(jbLogo, 54, 373, jbW, logoH);
+        ctx.fillStyle = "rgba(180, 214, 238, 0.55)";
+        ctx.font = `800 11px ${monoFont}`;
+        ctx.fillText("×", 54 + jbW + 8, 387);
+        ctx.drawImage(c9Logo, 54 + jbW + 22, 373, c9W, logoH);
+    } else {
+        ctx.fillStyle = "#9fb8d0";
+        ctx.font = `800 11px ${monoFont}`;
+        ctx.fillText("JETBRAINS × CLOUD9  ·  RIDE THE REDLINE", 54, 389);
+    }
+
     ctx.fillStyle = rarity.accent;
-    ctx.font = `900 14px ${monoFont}`;
-    ctx.fillText(getClutchRunCode(stats), 526, 390);
+    ctx.font = `800 14px ${monoFont}`;
+    ctx.fillText(getClutchRunCode(stats), 526, 388);
     ctx.fillStyle = "#dff7ff";
-    ctx.font = `800 9px ${monoFont}`;
-    ctx.fillText("EDITION / RUN CODE", 526, 405);
+    ctx.font = `700 9px ${monoFont}`;
+    ctx.fillText("EDITION / RUN CODE", 526, 403);
 }
 
 export interface ClutchCardShareNavigator {
@@ -197,7 +263,7 @@ function createCardCanvas(stats: RunStats, tag: string | undefined, documentRef:
 function triggerDownload(canvas: HTMLCanvasElement, documentRef: Document): void {
     const link = documentRef.createElement("a");
     link.href = canvas.toDataURL("image/png");
-    link.download = "skyline-clutch-card.png";
+    link.download = "stratos-redline-card.png";
     link.style.display = "none";
     documentRef.body.append(link);
     try {
@@ -211,7 +277,7 @@ export function createClutchCardCaption(stats: RunStats, tag?: string): string {
     const playerTag = sanitizeTag(tag);
     const archetype = computeArchetype(stats);
     const rarity = computeCardRarity(stats);
-    return `SKYLINE CLUTCH · ${playerTag} scored ${stats.totalScore} · ${rarity.title} · ${archetype.title} · ${getClutchRunCode(stats)} · best streak ${stats.maxStreak} · ${stats.cashOuts} cash-outs`;
+    return `STRATOS REDLINE · ${playerTag} scored ${stats.totalScore} · ${rarity.title} · ${archetype.title} · ${getClutchRunCode(stats)} · best streak ${stats.maxStreak} · ${stats.cashOuts} cash-outs`;
 }
 
 export function downloadClutchCard(
@@ -245,8 +311,8 @@ export async function shareClutchCard(
             const bytes = new Uint8Array(binary.length);
             for (let index = 0; index < binary.length; index++) bytes[index] = binary.charCodeAt(index);
             const blob = new Blob([bytes], { type: "image/png" });
-            const file = new FileConstructor([blob], "skyline-clutch-card.png", { type: "image/png" });
-            const data: ShareData = { files: [file], title: "SKYLINE CLUTCH", text };
+            const file = new FileConstructor([blob], "stratos-redline-card.png", { type: "image/png" });
+            const data: ShareData = { files: [file], title: "STRATOS REDLINE", text };
             if (!navigatorRef.canShare || navigatorRef.canShare(data)) {
                 try {
                     const sharePromise = navigatorRef.share(data);

@@ -50,15 +50,50 @@ export interface HighwayState {
 }
 
 export const HIGHWAY_STAGE_NAMES: Record<HighwayStage, string> = {
-    1: "SKYLINE RUSH",
+    1: "STRATOS RUSH",
     2: "SHIFT & WEAVE",
     3: "FINAL OVERDRIVE",
 };
 
+export function computeAttractSteering(state: HighwayState): { targetLane: number; shouldCashOut: boolean } {
+    const scores = [0, 1, 2].map((lane) => -Math.abs(lane - state.lane) * 6 - (lane === 1 ? 0 : 2));
+    for (const entity of state.entities) {
+        if (entity.depth < 0.06 || entity.depth > 0.68) continue;
+        const urgency = 0.45 + Math.max(0, entity.depth) * 2.25;
+        if (entity.type === "wipeout") {
+            scores[entity.lane] -= 1500 * urgency;
+        } else if (entity.type === "drain") {
+            scores[entity.lane] -= 640 * urgency;
+        } else {
+            scores[entity.lane] += 230 * urgency;
+        }
+    }
+    for (const entity of state.entities) {
+        if (entity.type === "core" || entity.depth < 0.22 || entity.depth > 0.64) continue;
+        for (const lane of [0, 1, 2]) {
+            if (Math.abs(lane - entity.lane) === 1 && scores[lane] > -200) {
+                scores[lane] += 42;
+            }
+        }
+    }
+    let targetLane = state.lane;
+    let bestScore = scores[targetLane];
+    for (const lane of [0, 1, 2]) {
+        if (scores[lane] > bestScore + 8) {
+            bestScore = scores[lane];
+            targetLane = lane;
+        }
+    }
+    const shouldCashOut = (
+        state.pendingPoints >= 900 && (state.streak >= 5 || state.timeRemaining <= 10)
+    ) || (state.pendingPoints > 0 && state.timeRemaining <= 6.5);
+    return { targetLane, shouldCashOut };
+}
+
 const ROUND_DURATION = GAME_CONFIG.roundDurationSec;
 const STAGE_DURATION = 25;
 const FIXED_STEP = 1 / 60;
-const SPAWN_INTERVALS: Record<HighwayStage, number> = { 1: 1.55, 2: 1.08, 3: 0.88 };
+const SPAWN_INTERVALS: Record<HighwayStage, number> = { 1: 1.55, 2: 1.08, 3: 1.0 };
 const STAGE_SPEEDS: Record<HighwayStage, number> = {
     1: GAME_CONFIG.baseSpeed,
     2: 620,
@@ -72,6 +107,7 @@ export class HighwaySimulation {
     private elapsedTime = 0;
     private spawnElapsed = 0;
     private nextEntityId = 1;
+    private lastSafeLane: number | null = null;
     private readonly events: HighwayEvent[] = [];
     private readonly random: () => number;
 
@@ -110,6 +146,7 @@ export class HighwaySimulation {
         this.elapsedTime = 0;
         this.spawnElapsed = 0;
         this.nextEntityId = 1;
+        this.lastSafeLane = null;
         this.events.length = 0;
     }
 
@@ -367,6 +404,29 @@ export class HighwaySimulation {
                 { lane: primary, type: "core" },
                 { lane: secondary, type: "core" },
             ];
+        }
+
+        const hazardLanes = new Set(wave.filter((item) => item.type !== "core").map((item) => item.lane));
+        const safeLanes = [0, 1, 2].filter((lane) => !hazardLanes.has(lane));
+        if (safeLanes.length === 1) {
+            let safeLane = safeLanes[0];
+            if (this.lastSafeLane !== null && Math.abs(safeLane - this.lastSafeLane) === 2) {
+                const centerLane = 1;
+                wave = wave.map((item) => {
+                    if (item.lane === safeLane) return { ...item, lane: centerLane };
+                    if (item.lane === centerLane) return { ...item, lane: safeLane };
+                    return item;
+                });
+                safeLane = centerLane;
+            }
+            this.lastSafeLane = safeLane;
+        } else if (safeLanes.length === 2) {
+            const anchor = this.lastSafeLane ?? 1;
+            this.lastSafeLane = safeLanes.reduce((best, lane) =>
+                Math.abs(lane - anchor) < Math.abs(best - anchor) ? lane : best
+            );
+        } else {
+            this.lastSafeLane = null;
         }
 
         wave.forEach(({ lane, type }) => {

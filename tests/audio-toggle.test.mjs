@@ -14,19 +14,30 @@ test("audio toggle reflects mute state in its accessible name, title, and presse
     syncAudioToggle(button, false);
     assert.equal(attributes.get("aria-label"), "Mute audio");
     assert.equal(attributes.get("aria-pressed"), "false");
+    assert.equal(attributes.get("data-audio-state"), "active");
     assert.equal(button.title, "Mute audio");
+
+    syncAudioToggle(button, false, true);
+    assert.equal(attributes.get("aria-label"), "Click for sound");
+    assert.equal(attributes.get("aria-pressed"), "false");
+    assert.equal(attributes.get("data-audio-state"), "suspended");
+    assert.equal(button.title, "Click anywhere for sound");
 
     syncAudioToggle(button, true);
     assert.equal(attributes.get("aria-label"), "Unmute audio");
     assert.equal(attributes.get("aria-pressed"), "true");
+    assert.equal(attributes.get("data-audio-state"), "muted");
     assert.equal(button.title, "Unmute audio");
 });
 
-test("mute control has inline active and slashed speaker icons", async () => {
+test("mute control has inline active and slashed speaker icons plus click-for-sound hint", async () => {
     const html = await readFile(new URL("../index.html", import.meta.url), "utf8");
-    assert.match(html, /id="muteBtn"[^>]*aria-label="Mute audio"[^>]*title="Mute audio"[^>]*aria-pressed="false"/);
-    assert.match(html, /<g class="sound-icon">[\s\S]*?<\/g>/);
-    assert.match(html, /<g class="muted-icon">[\s\S]*?<\/g>/);
-    assert.match(html, /#muteBtn\[aria-pressed="true"\] \.sound-icon/);
-    assert.match(html, /#muteBtn\[aria-pressed="true"\] \.muted-icon/);
+    const css = await readFile(new URL("../src/cabinet.css", import.meta.url), "utf8");
+    assert.match(html, /id="muteBtn"[^>]*aria-pressed="false"[^>]*aria-label="Mute audio"[^>]*title="Mute audio"/);
+    assert.match(html, /<svg class="sound-icon"[\s\S]*?<\/svg>/);
+    assert.match(html, /<svg class="muted-icon"[\s\S]*?<\/svg>/);
+    assert.match(html, /CLICK FOR SOUND/);
+    assert.match(css, /#muteBtn\[aria-pressed="true"\] \.sound-icon/);
+    assert.match(css, /#muteBtn\[aria-pressed="true"\] \.muted-icon/);
+    assert.match(css, /#muteBtn\[data-audio-state="suspended"\] \.audio-unlock-hint/);
 });

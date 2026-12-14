@@ -55,15 +55,18 @@ test("records sanitized tags and persists only the top eight scores", (t) => {
     assert.match(recordScore(80, 2).tag, /^RACER-\d+$/);
     assert.match(recordScore(90, 3, "@@@").tag, /^RACER-\d+$/);
 
-    for (let score = 1; score <= 10; score++) {
+    for (let score = 1; score <= 12; score++) {
         recordScore(score, score % 4, `p${score}`);
     }
 
     const entries = getLeaderboard();
     assert.equal(entries.length, 8);
-    assert.deepEqual(entries.map(({ score }) => score), [120, 90, 80, 10, 9, 8, 7, 6]);
-    assert.equal(JSON.parse(storage.values.get(STORAGE_KEY)).length, 8);
-    assert.ok(entries.every(({ tag }) => /^[A-Z0-9_-]{1,12}$/.test(tag)));
+    assert.deepEqual(entries.map(({ score }) => score), [120, 90, 80, 12, 11, 10, 9, 8]);
+    const monitorEntries = getLeaderboard(12);
+    assert.equal(monitorEntries.length, 12);
+    assert.deepEqual(monitorEntries.map(({ score }) => score), [120, 90, 80, 12, 11, 10, 9, 8, 7, 6, 5, 4]);
+    assert.equal(JSON.parse(storage.values.get(STORAGE_KEY)).length, 12);
+    assert.ok(monitorEntries.every(({ tag }) => /^[A-Z0-9_-]{1,12}$/.test(tag)));
 });
 
 test("seeds a varied first-visit board and allocates persistent unique booth callsigns", (t) => {

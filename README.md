@@ -1,21 +1,22 @@
-# SKYLINE CLUTCH
+# STRATOS REDLINE
 
-**High-stakes 2.5D three-lane arcade booth racer built for the Cloud9 × JetBrains "Sky's the Limit" Hackathon (`Category 3: Event Mini Game`).**
+**Ride the Redline · Bank Before Wipeout — a zero-dependency 2.5D three-lane arcade booth racer built for the Cloud9 × JetBrains "Sky's the Limit" Hackathon (`Category 3: Event Mini Game`).**
 
-Every 75-second run is a live nerve test between **greed and discipline**: thread high-speed highway chicanes to stack mint Energy Cores and **Near-Miss (`CLOSE +points`)** graze bonuses up to an **`8x` multiplier**, or hit **`CASH OUT`** to lock your unbanked stack into your score before an amber **Drain (`-40%`)**, a red **Wipeout (`0`)**, or the **`0.0s` Checkered Flag** wipes everything on the table.
+Every 75-second run is a live nerve test between **greed and discipline**: thread high-speed highway chicanes to stack mint Nitro Cores and **Near-Miss (`CLOSE +points`)** graze bonuses up to an **`8x` multiplier**, or hit **`BANK TO VAULT`** to lock your unbanked stack into your Vault Score before an amber **EMP Strip (`-40%`)**, a crimson **Roadblock Wipeout (`0`)**, or the **`0.0s` Checkered Flag** wipes everything on the table.
 
 ---
 
 ## Why It Works on a Live Cloud9 × JetBrains Event Floor
 
-- **10-Second Crowd Readability**: Spectators standing behind the kiosk immediately grasp the `AT-RISK` vs `BANKED` tension and shout *"Cash out now!!"* during Stage 3 (`FINAL OVERDRIVE`).
-- **Dual-Screen Live Booth Leaderboard (`?board=1`) — Zero Wi-Fi Needed**: Open the game on the player station and open `?board=1` in a second window dragged to an overhead HDMI TV. Powered by `localStorage` `storage` events + `1s` offline polling across both Top 8 (`skyline_clutch_leaderboard_v1`) and Today's Live Runs (`skyline_clutch_daily_runs_v1`), **every real human run updates Today's Fastest Driver and the Booth Top 8 instantaneously** with zero internet dependency.
+- **Live 60fps Arcade Attract Cabinet**: The start screen runs a deterministic AI demo driver weaving through oncoming traffic on the live 2.5D highway with two-tone rumble curbs, overhead light gantries, and a bold `STRATOS REDLINE` marquee + `F1` 5-light start gantry (`3..2..1..GO!`).
+- **True Motorsport Cockpit HUD**: Skewed corner telemetry plates (`STAGE`, top-center arcade `TIME` clock, `VAULT SCORE` with live `BEAT #N` target chaser, `AT-RISK STACK` + `MULT` reactor, and a digital `KM/H` speedometer + curved RPM/Boost tachometer + Gear indicator).
+- **Dual-Screen Live Arena Broadcast (`?board=1`) — Zero Wi-Fi Needed**: Open the game on the player station and open `?board=1` in a second window dragged to an overhead HDMI TV. Displays an elevated **Top-3 Podium**, `#4–#8` challengers, **Today's Fastest Driver**, and a live **Recent Runs** ticker—powered by `localStorage` `storage` events + `1s` offline polling across Top 8 (`skyline_clutch_leaderboard_v1`) and Today's Live Runs (`skyline_clutch_daily_runs_v1`).
 - **Frictionless Multi-Visitor Kiosk Handoff**:
-  - Auto-generates unique callsigns (`RACER-01`, `RACER-02`, …) with optional `1–12` character custom Racer IDs before or after a run.
-  - **`PLAY AGAIN`** lets the same driver run an instant rematch; **`NEW RACER`** (or the automatic `25s` inactivity timer) resets cleanly to `attract` with the next callsign ready.
+  - Auto-generates unique callsigns (`RACER-01`, `RACER-02`, …) with optional `1–12` character custom Driver Callsigns before or after a run.
+  - **`RACE AGAIN [SPACE]`** lets the same driver run an instant rematch; **`NEW RACER`** (or the automatic `25s` inactivity timer) resets cleanly to `attract` with the next callsign ready.
   - Staff-safe two-click **`Reset Board`** (`Confirm Reset?`) clears test runs and resets numbering cleanly back to `RACER-01`.
-- **Collectible End-of-Run Clutch Card (`800×420` PNG + Native Share)**: Procedurally renders a rarity-tiered (`ROOKIE` / `CIRCUIT` / `APEX` / `OVERDRIVE`) trophy card with a deterministic cyber-racer helmet avatar, run archetype (`ICE-COLD CLOSER`, `GREED OVERLORD`, `CALCULATED BANKER`, `HIGH-VOLTAGE RISKER`, `STAGE ROOKIE`), and stable edition code (`RUN #042`). Supports mobile/desktop `navigator.share` with automatic PNG download + clipboard caption fallback.
-- **100% Original IP & Offline-Bundled Assets**: Procedurally drawn Canvas/SVG race car & stadium world, dual-bus `Web Audio API` synth music + SFX routed through a `DynamicsCompressorNode`, and locally bundled SIL Open Font License `.woff2` typography (`Barlow Condensed` + `JetBrains Mono`). Zero external engines, zero network calls, zero copyright risk.
+- **Collectible End-of-Run Card (`800×420` PNG + Native Share)**: Renders a rarity-tiered (`ROOKIE` / `CIRCUIT` / `APEX` / `OVERDRIVE`) motorsport Collector Card (`stratos-redline-card.png`) with deterministic cyber-racer helmet avatar, run archetype, supercar silhouette watermark, local `JetBrains × Cloud9` event lockup, and stable edition code (`RUN #042`). Supports `navigator.share` with automatic PNG download + clipboard caption fallback.
+- **100% Offline Audio & Bundled Assets**: Real `CC0 1.0 Public Domain` `.ogg` soundtrack loops, speed-reactive revving sports-car engine loop, and arcade SFX (`public/audio/` + `CREDITS.md`) routed through a Web Audio `DynamicsCompressorNode` with automatic procedural synthesis fallback, plus locally bundled SIL OFL `.woff2` fonts (`Russo One`, `Barlow Condensed`, `JetBrains Mono`) and local `public/logos/` SVGs.
 
 ---
 
@@ -34,9 +35,9 @@ Every 75-second run is a live nerve test between **greed and discipline**: threa
 
 ## 3 Escalating Stages (`75.0s` Total)
 
-1. **`0–25s` · STAGE 1: SKYLINE RUSH** — `320` base speed, twin core lines (`100` pts base), introductory Drain splits.
-2. **`25–50s` · STAGE 2: SHIFT & WEAVE** — `620` speed, `2`-lane Chicane Gates & Double Drain walls with `150`-pt Energy Cores threaded through the safe lane.
-3. **`50–75s` · STAGE 3: FINAL OVERDRIVE** — `950` max speed, Overdrive Gauntlets (`225`-pt cores), Near-Miss graze opportunities, and an urgent final-`8s` **`CASH OUT NOW!`** alarm before the `0.0s` flag.
+1. **`0–25s` · STAGE 1: STRATOS RUSH** — `320` base speed (`160+ KM/H`), twin core lines (`100` pts base), introductory EMP Strip splits.
+2. **`25–50s` · STAGE 2: SHIFT & WEAVE** — `620` speed (`260+ KM/H`), `2`-lane Chicane Gates & Double EMP walls with `150`-pt Nitro Cores threaded through the safe lane.
+3. **`50–75s` · STAGE 3: FINAL OVERDRIVE** — `950` max speed (`380+ KM/H`), Overdrive Gauntlets (`225`-pt cores), Near-Miss graze opportunities, and an urgent final-`8s` checkered-flag **`BANK NOW!`** alarm before the `0.0s` flag.
 
 ---
 
@@ -76,6 +77,9 @@ Built in **IntelliJ IDEA** using **Junie** for iterative gameplay prototyping, p
 
 ---
 
-## License
+## License & Attribution
 
-Released under the [MIT License](./LICENSE). Bundled `Barlow Condensed` and `JetBrains Mono` fonts are licensed under the SIL Open Font License 1.1 (`public/fonts/*-LICENSE.txt`).
+Released under the [MIT License](./LICENSE).
+- Bundled `Russo One`, `Barlow Condensed`, and `JetBrains Mono` fonts are licensed under the SIL Open Font License 1.1 (`public/fonts/*-LICENSE.txt`).
+- Bundled audio tracks, engine loop, and SFX in `public/audio/` are `CC0 1.0 Public Domain` (see [`public/audio/CREDITS.md`](./public/audio/CREDITS.md)).
+- JetBrains and Cloud9 logos (`public/logos/`) are trademarks of their respective owners, included solely for the official Cloud9 × JetBrains "Sky's the Limit" Hackathon event presentation.

@@ -206,3 +206,41 @@ test("awards multiplier-scaled near-miss bonus once when grazing an adjacent haz
     assert.equal(distant.state.nearMisses, 0);
     assert.equal(distant.state.pendingPoints, 0);
 });
+
+test("stage 3 enforces relaxed 1.0s spacing and prevents consecutive 0-to-2 safe-lane jumps", () => {
+    // Alternating rolls designed to produce 2-hazard waves whose raw safe lane alternates 0 -> 2 -> 0 -> 2
+    const waveRolls = [
+        0.1, 0.4, 0.1, // primary=1, secondary=2, tertiary(safe)=0
+        0.1, 0.0, 0.1, // primary=0, secondary=1, tertiary(safe)=2 (would jump 0 -> 2!)
+        0.1, 0.4, 0.1, // tertiary(safe)=0
+        0.1, 0.0, 0.1, // tertiary(safe)=2
+    ];
+    let idx = 0;
+    const game = new HighwaySimulation(() => waveRolls[idx++ % waveRolls.length]);
+    game.step(50);
+    assert.equal(game.state.stage, 3);
+    game.state.entities = [];
+    game.spawnElapsed = 0;
+
+    // 0.92s should not spawn yet at Stage 3's 1.0s spacing
+    game.step(0.92);
+    assert.equal(game.state.entities.length, 0);
+
+    let previousSafeLane = null;
+    for (let w = 0; w < 6; w++) {
+        game.state.entities = [];
+        game.step(w === 0 ? 0.1 : 1.0);
+        const wave = game.state.entities;
+        const hazardLanes = new Set(wave.filter((e) => e.type !== "core").map((e) => e.lane));
+        const safeLanes = [0, 1, 2].filter((lane) => !hazardLanes.has(lane));
+        assert.equal(safeLanes.length, 1);
+        const safeLane = safeLanes[0];
+        if (previousSafeLane !== null) {
+            assert.ok(
+                Math.abs(safeLane - previousSafeLane) <= 1,
+                `safe lane jumped too far: ${previousSafeLane} -> ${safeLane}`
+            );
+        }
+        previousSafeLane = safeLane;
+    }
+});

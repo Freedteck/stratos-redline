@@ -1,4 +1,4 @@
-# AI-Powered Workflow Story: Building SKYLINE CLUTCH with IntelliJ IDEA & Junie
+# AI-Powered Workflow Story: Building STRATOS REDLINE with IntelliJ IDEA & Junie
 
 > **Submission Case Study — Bonus Award: Best AI-Powered Workflow Story**  
 > **IDE & Agent Stack**: JetBrains **IntelliJ IDEA** + **Junie** Autonomous Coding Agent + Node.js Native Type-Stripping Test Runner + Headless Chrome DevTools Inspection
@@ -18,11 +18,11 @@ Instead of starting with heavy 3D libraries or UI frameworks, we used **Junie** 
 Treating Junie as an engineering partner rather than a one-shot prompt generator meant pushing back aggressively whenever an iteration looked like "AI dashboard UI" instead of an arcade racing cabinet:
 
 1. **Killing "Dashboard Boxes" for Broadcast Racing Craft**  
-   Early UI passes wrapped every HUD stat, leaderboard list, and stage banner in dark rectangular cards. Through iterative visual critiques, we stripped out boxy container borders, switched to locally bundled italic motorsport display typography (`Barlow Condensed` + `JetBrains Mono`), added an animated stadium highway attract scene, and built sweeping borderless stage callouts.
+   Early UI passes wrapped every HUD stat, leaderboard list, and stage banner in dark rectangular cards and rendered canvas readouts in generic `ui-monospace`. Through iterative visual critiques—and a competitive audit that prompted rebranding from `SKYLINE CLUTCH` to **`STRATOS REDLINE`** to eliminate title collisions—we built a desktop-first arcade cabinet with a live 60fps attract demo-bot, F1 5-light start gantry, skewed motorsport cockpit HUD (`KM/H`, RPM/Boost tachometer, target chaser), alternating arcade rumble curbs, overhead gantries, and locally bundled `Russo One` + `Barlow Condensed` + `JetBrains Mono` typography.
 2. **Fixing Rear-Edge Hitbox Lag With Shared Perspective Math**  
    In an early 2.5D highway build, pickups and hazards triggered near the car's rear axle because collision checks compared center depth scalars rather than rendered screen geometry. We tasked Junie with extracting a shared projection module (`src/highwayGeometry.ts`) and implementing **16-sample + 12-step binary-searched swept bounding-box detection** from the car's front nose (`-50px`) across smooth lane transitions—verified across both `960×540` desktop stages and tall mobile viewports.
-3. **Dual-Bus Procedural Web Audio With Dynamics Compression**  
-   External MP3s risk YouTube Content ID strikes and slow booth loads. Junie synthesized two distinct Web Audio sequencers in `src/audio.ts`—an atmospheric synth-pad loop for `attract`/`gameover` and a stage-accelerating (`94 -> 112 -> 132 BPM`) bass/arpeggio engine for active runs—routed through a shared `DynamicsCompressorNode` (`-12 dB` threshold, `16:1` ratio) so overlapping pickup chimes, near-miss whooshes, and final-stretch alarms never clip.
+3. **Hybrid CC0 + Procedural Web Audio With Dynamics Compression**  
+   External CDN audio risks venue Wi-Fi dropouts and YouTube Content ID strikes. We bundled `12` verified `CC0 1.0 Public Domain` `.ogg` files (`public/audio/`)—menu & race loops, a speed-reactive revving sports-car engine loop routed through a Web Audio `BiquadFilterNode`, and arcade SFX—backed by a dual-bus procedural Web Audio fallback, all leveled through a shared `DynamicsCompressorNode` (`-12 dB` threshold, `16:1` ratio).
 
 ---
 

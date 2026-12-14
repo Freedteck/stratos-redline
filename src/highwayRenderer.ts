@@ -1,4 +1,4 @@
-import type { HighwayEntity, HighwayState } from "./highway";
+import { HIGHWAY_STAGE_NAMES, type HighwayEntity, type HighwayState } from "./highway";
 import {
     CAR_FRONT_EXTENT,
     CAR_HALF_WIDTH,
@@ -15,6 +15,14 @@ const WIDTH = HIGHWAY_WIDTH;
 const HEIGHT = HIGHWAY_DEFAULT_HEIGHT;
 const BLUE = "#00aeef";
 const WHITE = "#f4f8fc";
+const FONT_DISPLAY = '"Russo One", "Barlow Condensed", Impact, sans-serif';
+const FONT_RACE = '"Barlow Condensed", "Arial Narrow", sans-serif';
+const FONT_DATA = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+
+export interface HighwayRenderOptions {
+    demoMode?: boolean;
+    targetChaser?: { rank: number; tag: string; score: number } | null;
+}
 
 function getStageAccent(stage: number): string {
     if (stage >= 3) return "#ffbd55";
@@ -28,6 +36,71 @@ function getMultiplier(streak: number): number {
     if (streak >= 4) return 3;
     if (streak >= 2) return 2;
     return 1;
+}
+
+function getDisplayKmh(speed: number, streak: number): number {
+    const speedNorm = Math.max(0, Math.min(1, (speed - 320) / 630));
+    const boostBonus = Math.min(28, streak * 3.5);
+    return Math.round(160 + speedNorm * 220 + boostBonus);
+}
+
+function getGear(kmh: number): number {
+    if (kmh >= 355) return 6;
+    if (kmh >= 310) return 5;
+    if (kmh >= 265) return 4;
+    if (kmh >= 225) return 3;
+    if (kmh >= 190) return 2;
+    return 1;
+}
+
+function drawSkewPlate(
+    ctx: CanvasRenderingContext2D,
+    x: number,
+    y: number,
+    w: number,
+    h: number,
+    skew: number,
+    fill: string,
+    stroke?: string,
+    lineWidth = 1.5
+): void {
+    drawPolygon(
+        ctx,
+        [
+            [x + skew, y],
+            [x + w + skew, y],
+            [x + w, y + h],
+            [x, y + h],
+        ],
+        fill,
+        stroke,
+        lineWidth
+    );
+}
+
+function drawArcStroke(
+    ctx: CanvasRenderingContext2D,
+    cx: number,
+    cy: number,
+    radius: number,
+    startAngle: number,
+    endAngle: number,
+    stroke: string,
+    lineWidth: number,
+    segments = 24
+): void {
+    if (endAngle <= startAngle) return;
+    ctx.beginPath();
+    for (let i = 0; i <= segments; i++) {
+        const angle = startAngle + ((endAngle - startAngle) * i) / segments;
+        const px = cx + Math.cos(angle) * radius;
+        const py = cy + Math.sin(angle) * radius;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+    }
+    ctx.strokeStyle = stroke;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
 }
 
 export interface HighwayContactEffect {
@@ -118,14 +191,14 @@ function drawStadium(
         }
     }
 
-    ctx.globalAlpha = 0.1 + streakGlow * 0.16;
+    ctx.globalAlpha = 0.14 + streakGlow * 0.18;
     ctx.fillStyle = accent;
-    ctx.fillRect(0, roadTop * 0.985, WIDTH, (2 + streakGlow * 2) * unitScale);
+    ctx.fillRect(0, roadTop * 0.985, WIDTH, (2 + streakGlow * 2.5) * unitScale);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = "#90a6bb";
-    ctx.font = `700 ${10 * unitScale}px ui-monospace, monospace`;
+    ctx.fillStyle = "rgba(180, 214, 238, 0.72)";
+    ctx.font = `800 ${10.5 * unitScale}px ${FONT_RACE}`;
     ctx.textAlign = "center";
-    ctx.fillText("SKYLINE MOTOR ARENA  /  LIVE", WIDTH / 2, roadTop * 0.78);
+    ctx.fillText("STRATOS REDLINE ARENA  //  CLOUD9 × JETBRAINS", WIDTH / 2, roadTop * 0.78);
     ctx.textAlign = "left";
 }
 
@@ -158,12 +231,71 @@ function drawRoad(
         ], lane === 1 ? "rgba(114, 157, 190, 0.035)" : "rgba(3, 10, 18, 0.12)");
     }
 
-    drawPolygon(ctx, [
-        [topLeft - 7, roadTop], [topLeft, roadTop], [bottomLeft, height], [bottomLeft - 15, height],
-    ], stageAccent);
-    drawPolygon(ctx, [
-        [WIDTH - topLeft, roadTop], [WIDTH - topLeft + 7, roadTop], [WIDTH - bottomLeft + 15, height], [WIDTH - bottomLeft, height],
-    ], stageAccent);
+    const curbColorA = state.stage >= 3 ? "#ff536d" : stageAccent;
+    const curbColorB = "#e8f4fc";
+    const curbSegments = 14;
+    const curbScroll = (state.roadOffset / 110) % 2;
+    for (let i = 0; i < curbSegments; i++) {
+        const d0 = i / curbSegments;
+        const d1 = (i + 1) / curbSegments;
+        const y0 = roadTop + d0 * roadLength;
+        const y1 = roadTop + d1 * roadLength;
+        const left0 = (WIDTH - roadWidthAt(d0)) / 2;
+        const left1 = (WIDTH - roadWidthAt(d1)) / 2;
+        const w0 = 6 + d0 * 11;
+        const w1 = 6 + d1 * 11;
+        const isStripeA = Math.floor(i - curbScroll + curbSegments * 2) % 2 === 0;
+        const curbFill = isStripeA ? curbColorA : curbColorB;
+        drawPolygon(ctx, [
+            [left0 - w0, y0], [left0, y0], [left1, y1], [left1 - w1, y1],
+        ], curbFill);
+        drawPolygon(ctx, [
+            [WIDTH - left0, y0], [WIDTH - left0 + w0, y0], [WIDTH - left1 + w1, y1], [WIDTH - left1, y1],
+        ], curbFill);
+    }
+
+    const chevronScroll = (state.roadOffset / 240) % 1;
+    for (let i = 0; i < 4; i++) {
+        const depth = (i / 4 + chevronScroll) % 1;
+        if (depth < 0.08 || depth > 0.92) continue;
+        const y = roadTop + depth * roadLength;
+        const halfW = (10 + depth * 32) * unitScale;
+        const h = (4 + depth * 12) * unitScale;
+        ctx.strokeStyle = stageAccent;
+        ctx.globalAlpha = 0.08 + depth * 0.16;
+        ctx.lineWidth = (1.5 + depth * 2) * unitScale;
+        ctx.beginPath();
+        ctx.moveTo(WIDTH / 2 - halfW, y + h);
+        ctx.lineTo(WIDTH / 2, y);
+        ctx.lineTo(WIDTH / 2 + halfW, y + h);
+        ctx.stroke();
+    }
+    ctx.globalAlpha = 1;
+
+    const gantryDepth = (state.roadOffset / 920) % 1;
+    if (gantryDepth > 0.04 && gantryDepth < 0.88) {
+        const gy = roadTop + gantryDepth * roadLength;
+        const halfRoad = roadWidthAt(gantryDepth) / 2;
+        const postOffset = halfRoad + (14 + gantryDepth * 30);
+        const beamHeight = (36 + gantryDepth * 140) * unitScale;
+        const beamY = gy - beamHeight;
+        const postWidth = (2.5 + gantryDepth * 6.5) * unitScale;
+        ctx.save();
+        ctx.globalAlpha = 0.22 + gantryDepth * 0.55;
+        ctx.fillStyle = "#162c42";
+        ctx.fillRect(WIDTH / 2 - postOffset - postWidth, beamY, postWidth, beamHeight);
+        ctx.fillRect(WIDTH / 2 + postOffset, beamY, postWidth, beamHeight);
+        ctx.fillRect(WIDTH / 2 - postOffset - postWidth, beamY, (postOffset + postWidth) * 2, (4 + gantryDepth * 6) * unitScale);
+        ctx.fillStyle = stageAccent;
+        ctx.shadowColor = stageAccent;
+        ctx.shadowBlur = 10 * gantryDepth;
+        for (const frac of [-0.55, 0, 0.55]) {
+            const lampW = (10 + gantryDepth * 26) * unitScale;
+            const lampH = (2 + gantryDepth * 4) * unitScale;
+            ctx.fillRect(WIDTH / 2 + frac * halfRoad - lampW / 2, beamY + (3 + gantryDepth * 4) * unitScale, lampW, lampH);
+        }
+        ctx.restore();
+    }
 
     const phase = state.roadOffset % 150;
     for (const boundary of [1, 2]) {
@@ -254,7 +386,7 @@ function drawEntity(ctx: CanvasRenderingContext2D, entity: HighwayEntity, height
     } else if (entity.type === "drain") {
         drawPolygon(ctx, [[x - size * 0.75, y - size * 0.55], [x + size * 0.75, y - size * 0.55], [x + size, y + size * 0.55], [x - size, y + size * 0.55]], color, "#fff0d4", Math.max(1, depth * 2));
         ctx.fillStyle = "#172236";
-        ctx.font = `900 ${Math.max(9, size)}px monospace`;
+        ctx.font = `900 ${Math.max(10, size)}px ${FONT_DISPLAY}`;
         ctx.textAlign = "center";
         ctx.fillText("!", x, y + size * 0.28);
     } else {
@@ -363,7 +495,7 @@ function drawContactEffects(ctx: CanvasRenderingContext2D, effects: HighwayConta
             ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
         }
         ctx.shadowBlur = 0;
-        ctx.font = "900 18px ui-monospace, monospace";
+        ctx.font = `italic 900 20px ${FONT_RACE}`;
         ctx.textAlign = "center";
         const label = effect.type === "pickup"
             ? `+${effect.points}`
@@ -377,55 +509,188 @@ function drawContactEffects(ctx: CanvasRenderingContext2D, effects: HighwayConta
     });
 }
 
-function drawHud(ctx: CanvasRenderingContext2D, state: HighwayState, compact: boolean, unitScale: number): void {
-    const margin = compact ? 14 : 26;
-    const gap = compact ? 7 : 10;
-    const width = (WIDTH - margin * 2 - gap * 4) / 5;
-    const scale = compact ? unitScale : 1;
-    const y = compact ? 12 * scale : 54;
+function drawHud(
+    ctx: CanvasRenderingContext2D,
+    state: HighwayState,
+    compact: boolean,
+    unitScale: number,
+    height: number,
+    options: HighwayRenderOptions
+): void {
     const multiplier = getMultiplier(state.streak);
     const stageAccent = getStageAccent(state.stage);
-    const multiplierAccent = multiplier >= 8 ? "#ff6f91" : multiplier >= 5 ? "#ffd166" : "#70f3d0";
+    const multiplierAccent = multiplier >= 8 ? "#ff536d" : multiplier >= 5 ? "#ffd166" : "#70f3d0";
     const urgentFinish = state.timeRemaining > 0 && state.timeRemaining <= 8 && state.pendingPoints > 0;
-    const meters = [
-        { label: "STAGE", value: `${state.stage} / 3`, color: stageAccent },
-        { label: "TIME", value: `${state.timeRemaining.toFixed(1)}s`, color: urgentFinish ? "#ff536d" : state.timeRemaining <= 10 ? "#ffbd55" : WHITE },
-        { label: "BANKED", value: String(state.totalScore), color: WHITE },
-        { label: "AT-RISK", value: String(state.pendingPoints), color: urgentFinish ? "#ffd166" : state.pendingPoints > 0 ? "#70f3d0" : "#9fb2c8" },
-        { label: "MULT", value: `${multiplier}x`, color: multiplierAccent },
-    ];
+
+    if (compact) {
+        const margin = 14;
+        const gap = 7;
+        const width = (WIDTH - margin * 2 - gap * 4) / 5;
+        const scale = unitScale;
+        const y = 12 * scale;
+        const meters = [
+            { label: "STAGE", value: `${state.stage} / 3`, color: stageAccent },
+            { label: "TIME", value: `${state.timeRemaining.toFixed(1)}s`, color: urgentFinish ? "#ff536d" : state.timeRemaining <= 10 ? "#ffbd55" : WHITE },
+            { label: "BANKED", value: String(state.totalScore), color: WHITE },
+            { label: "AT-RISK", value: String(state.pendingPoints), color: urgentFinish ? "#ffd166" : state.pendingPoints > 0 ? "#70f3d0" : "#9fb2c8" },
+            { label: "MULT", value: `${multiplier}x`, color: multiplierAccent },
+        ];
+        ctx.save();
+        ctx.globalAlpha = 0.45 + Math.min(1, state.streak / 8) * 0.3;
+        ctx.fillStyle = stageAccent;
+        ctx.fillRect(margin - 6, y - 9 * scale, WIDTH - margin * 2 + 12, Math.max(1, scale));
+        ctx.restore();
+        meters.forEach((meter, index) => {
+            const x = margin + index * (width + gap);
+            if (index > 0) {
+                ctx.fillStyle = "rgba(157, 193, 221, 0.28)";
+                ctx.fillRect(x - gap / 2, y + 3 * scale, 1 * scale, 47 * scale);
+            }
+            ctx.fillStyle = meter.color;
+            ctx.fillRect(x + 10 * scale, y - 7 * scale, Math.min(30 * scale, width * 0.38), 2 * scale);
+            ctx.fillStyle = "#9fb2c8";
+            ctx.font = `800 ${13 * scale}px ${FONT_RACE}`;
+            ctx.fillText(meter.label, x + 10, y + 23 * scale, width - 18);
+            ctx.fillStyle = meter.color;
+            const baseValueSize = 20 * scale;
+            const valueSize = Math.min(baseValueSize, (width - 18) / (meter.value.length * 0.62));
+            ctx.font = `700 ${valueSize}px ${FONT_DATA}`;
+            ctx.fillText(meter.value, x + 10, y + 53 * scale, width - 18);
+        });
+        return;
+    }
+
+    const topY = 50;
+    const stageName = HIGHWAY_STAGE_NAMES[state.stage] ?? "STRATOS RUSH";
+
+    // Top-Left Skewed Stage Plate
     ctx.save();
-    ctx.globalAlpha = 0.42 + Math.min(1, state.streak / 8) * 0.3;
+    drawSkewPlate(ctx, 20, topY, 246, 56, 12, "rgba(7, 17, 30, 0.82)", stageAccent, 1.5);
     ctx.fillStyle = stageAccent;
-    ctx.shadowColor = stageAccent;
-    ctx.shadowBlur = 7 * scale;
-    ctx.fillRect(margin - 6, y - 9 * scale, WIDTH - margin * 2 + 12, Math.max(1, scale));
+    ctx.fillRect(28, topY + 6, 4, 44);
+    ctx.fillStyle = "#9fb8d0";
+    ctx.font = `italic 800 13px ${FONT_RACE}`;
+    ctx.fillText(`STAGE ${state.stage} / 3`, 42, topY + 21);
+    ctx.fillStyle = WHITE;
+    ctx.font = `italic 900 20px ${FONT_RACE}`;
+    ctx.fillText(stageName, 42, topY + 41, 210);
+    for (let s = 1; s <= 3; s++) {
+        ctx.fillStyle = s <= state.stage ? stageAccent : "rgba(159, 184, 208, 0.22)";
+        ctx.fillRect(42 + (s - 1) * 68, topY + 47, 60, 4);
+    }
     ctx.restore();
-    meters.forEach((meter, index) => {
-        const x = margin + index * (width + gap);
-        if (index > 0) {
-            ctx.fillStyle = "rgba(157, 193, 221, 0.3)";
-            ctx.fillRect(x - gap / 2, y + 3 * scale, 1 * scale, 47 * scale);
-        }
-        ctx.fillStyle = meter.color;
-        ctx.fillRect(x + 10 * scale, y - 7 * scale, Math.min((index === 4 ? 44 : 28) * scale, width * 0.38), 2 * scale);
-        ctx.fillStyle = "#9fb2c8";
-        ctx.font = `800 ${(compact ? 13 : 14) * scale}px ui-monospace, monospace`;
-        ctx.shadowColor = "rgba(2, 8, 15, 0.9)";
-        ctx.shadowBlur = 4 * scale;
-        ctx.fillText(meter.label, x + 10, y + 23 * scale, width - 18);
-        ctx.fillStyle = meter.color;
-        const baseValueSize = (compact ? 20 : 23) * scale;
-        const valueSize = Math.min(baseValueSize, (width - 18) / (meter.value.length * 0.65));
-        ctx.font = `900 ${valueSize}px ui-monospace, monospace`;
-        ctx.fillText(meter.value, x + 10, y + 53 * scale, width - 18);
-        ctx.shadowBlur = 0;
-        if (index === 4) {
-            ctx.globalAlpha = 0.3 + Math.min(1, state.streak / 8) * 0.7;
-            ctx.fillRect(x + 10 * scale, y + 62 * scale, (width - 24 * scale) * Math.min(1, multiplier / 8), 2 * scale);
-            ctx.globalAlpha = 1;
-        }
-    });
+
+    // Top-Center Arcade Race Clock
+    ctx.save();
+    const clockAccent = urgentFinish ? "#ff536d" : state.timeRemaining <= 10 ? "#ffbd55" : stageAccent;
+    drawSkewPlate(ctx, WIDTH / 2 - 74, topY - 2, 148, 60, 10, "rgba(7, 17, 30, 0.88)", clockAccent, 2);
+    ctx.textAlign = "center";
+    ctx.fillStyle = urgentFinish ? "#ff9aa9" : "#8fb3cf";
+    ctx.font = `italic 800 11px ${FONT_RACE}`;
+    ctx.fillText("TIME", WIDTH / 2 + 4, topY + 13);
+    ctx.fillStyle = urgentFinish ? "#ff536d" : state.timeRemaining <= 10 ? "#ffd166" : WHITE;
+    ctx.shadowColor = clockAccent;
+    ctx.shadowBlur = urgentFinish ? 14 : 8;
+    ctx.font = `400 32px ${FONT_DISPLAY}`;
+    ctx.fillText(`${state.timeRemaining.toFixed(1)}`, WIDTH / 2 + 4, topY + 46);
+    ctx.shadowBlur = 0;
+    ctx.textAlign = "left";
+    ctx.restore();
+
+    // Top-Right Vault Score Plate + Live Target Chaser
+    ctx.save();
+    drawSkewPlate(ctx, WIDTH - 278, topY, 246, 56, 12, "rgba(7, 17, 30, 0.82)", "rgba(84, 212, 255, 0.65)", 1.5);
+    ctx.fillStyle = "#8fb3cf";
+    ctx.font = `italic 800 12px ${FONT_RACE}`;
+    ctx.fillText("VAULT SCORE", WIDTH - 256, topY + 18);
+    ctx.fillStyle = WHITE;
+    ctx.font = `400 26px ${FONT_DISPLAY}`;
+    ctx.fillText(String(state.totalScore), WIDTH - 256, topY + 45, 130);
+    if (options.targetChaser) {
+        const chaser = options.targetChaser;
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#70f3d0";
+        ctx.font = `800 11px ${FONT_DATA}`;
+        ctx.fillText(`BEAT #${chaser.rank}`, WIDTH - 36, topY + 21);
+        ctx.fillStyle = "#d8efff";
+        ctx.font = `italic 800 13px ${FONT_RACE}`;
+        ctx.fillText(`${chaser.tag} · ${chaser.score}`, WIDTH - 36, topY + 41, 118);
+        ctx.textAlign = "left";
+    }
+    ctx.restore();
+
+    // Bottom-Left Vault Reactor (AT-RISK + MULTIPLIER)
+    const bottomY = height - 92;
+    ctx.save();
+    const riskColor = urgentFinish ? "#ffd166" : state.pendingPoints > 0 ? "#70f3d0" : "#8ba4bd";
+    drawSkewPlate(ctx, 20, bottomY, 224, 68, 12, "rgba(7, 17, 30, 0.86)", state.pendingPoints > 0 ? riskColor : "rgba(130, 165, 195, 0.35)", 1.5);
+    ctx.fillStyle = "#8fb3cf";
+    ctx.font = `italic 800 12px ${FONT_RACE}`;
+    ctx.fillText("AT-RISK STACK", 38, bottomY + 19);
+    ctx.fillStyle = riskColor;
+    ctx.shadowColor = riskColor;
+    ctx.shadowBlur = state.pendingPoints > 0 ? 10 : 0;
+    ctx.font = `400 28px ${FONT_DISPLAY}`;
+    ctx.fillText(String(state.pendingPoints), 38, bottomY + 49, 120);
+    ctx.shadowBlur = 0;
+
+    // Multiplier Badge on right side of reactor plate
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#8fb3cf";
+    ctx.font = `italic 800 11px ${FONT_RACE}`;
+    ctx.fillText("MULT", 232, bottomY + 18);
+    ctx.fillStyle = multiplierAccent;
+    ctx.shadowColor = multiplierAccent;
+    ctx.shadowBlur = multiplier >= 3 ? 10 : 0;
+    ctx.font = `400 26px ${FONT_DISPLAY}`;
+    ctx.fillText(`${multiplier}x`, 232, bottomY + 47);
+    ctx.shadowBlur = 0;
+    ctx.textAlign = "left";
+
+    // Multiplier heat bar
+    ctx.fillStyle = "rgba(159, 184, 208, 0.2)";
+    ctx.fillRect(36, bottomY + 57, 192, 5);
+    ctx.fillStyle = multiplierAccent;
+    ctx.fillRect(36, bottomY + 57, 192 * Math.min(1, state.streak / 8), 5);
+    ctx.restore();
+
+    // Bottom-Right Digital Speedometer & Curved RPM / Boost Tachometer
+    const kmh = getDisplayKmh(state.speed, state.streak);
+    const gear = getGear(kmh);
+    const rpmNorm = Math.max(0.14, Math.min(1, (kmh - 140) / 260));
+    const gaugeCx = WIDTH - 94;
+    const gaugeCy = height - 46;
+    const gaugeRadius = 52;
+    const startAngle = Math.PI * 0.88;
+    const endAngle = Math.PI * 2.08;
+    const sweepEnd = startAngle + (endAngle - startAngle) * rpmNorm;
+    const rpmColor = rpmNorm > 0.82 ? "#ff536d" : rpmNorm > 0.56 ? "#ffd166" : stageAccent;
+
+    ctx.save();
+    drawSkewPlate(ctx, WIDTH - 204, bottomY, 184, 68, 12, "rgba(7, 17, 30, 0.86)", rpmColor, 1.5);
+    drawArcStroke(ctx, gaugeCx, gaugeCy, gaugeRadius, startAngle, endAngle, "rgba(159, 184, 208, 0.22)", 6, 20);
+    ctx.shadowColor = rpmColor;
+    ctx.shadowBlur = 10;
+    drawArcStroke(ctx, gaugeCx, gaugeCy, gaugeRadius, startAngle, sweepEnd, rpmColor, 6, 20);
+    ctx.shadowBlur = 0;
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = WHITE;
+    ctx.font = `400 26px ${FONT_DISPLAY}`;
+    ctx.fillText(String(kmh), gaugeCx, gaugeCy + 5);
+    ctx.fillStyle = "#8fb3cf";
+    ctx.font = `700 10px ${FONT_DATA}`;
+    ctx.fillText("KM/H", gaugeCx, gaugeCy + 20);
+
+    // Gear indicator badge
+    ctx.fillStyle = rpmColor;
+    ctx.font = `italic 900 14px ${FONT_RACE}`;
+    ctx.fillText(`G${gear}`, WIDTH - 174, bottomY + 45);
+    ctx.fillStyle = "#8fb3cf";
+    ctx.font = `700 9px ${FONT_DATA}`;
+    ctx.fillText("GEAR", WIDTH - 174, bottomY + 28);
+    ctx.textAlign = "left";
+    ctx.restore();
 }
 
 export function renderHighway(
@@ -435,12 +700,13 @@ export function renderHighway(
     compact: boolean,
     height = HEIGHT,
     unitScale = 1,
-    effects: HighwayContactEffect[] = []
+    effects: HighwayContactEffect[] = [],
+    options: HighwayRenderOptions = {}
 ): void {
     const roadTop = getRoadTop(height);
     ctx.clearRect(0, 0, WIDTH, height);
     drawStadium(ctx, nowSec, height, roadTop, unitScale, state);
-    if (state.timeRemaining <= 10 && state.timeRemaining > 0) {
+    if (!options.demoMode && state.timeRemaining <= 10 && state.timeRemaining > 0) {
         const pulse = 0.025 + (Math.sin(nowSec * 5) + 1) * 0.018;
         ctx.fillStyle = `rgba(0, 174, 239, ${pulse})`;
         ctx.fillRect(0, 0, WIDTH, height);
@@ -461,30 +727,33 @@ export function renderHighway(
     ctx.restore();
     ctx.globalAlpha = 1;
 
-    drawHud(ctx, state, compact, unitScale);
+    if (options.demoMode) {
+        return;
+    }
+
+    drawHud(ctx, state, compact, unitScale, height, options);
     if (state.transitionRemaining > 0) {
         const alpha = Math.min(1, state.transitionRemaining * 2);
         const accent = getStageAccent(state.stage);
         const centerX = WIDTH / 2;
         const centerY = roadTop + (height - roadTop) * 0.12 + (compact ? 46 * unitScale : 48);
-        const lineWidth = compact ? WIDTH - 54 * unitScale : 420;
+        const lineWidth = compact ? WIDTH - 54 * unitScale : 460;
         const lineX = centerX - lineWidth / 2;
         const enterProgress = 1 - state.transitionRemaining / 2.4;
         const sweepX = lineX + (lineWidth + 120 * unitScale) * enterProgress - 60 * unitScale;
-        ctx.globalAlpha = alpha;
+        ctx.globalAlpha = alpha * 0.65;
         ctx.fillStyle = accent;
-        ctx.globalAlpha = alpha * 0.52;
-        ctx.fillRect(lineX, centerY - 25 * unitScale, lineWidth, Math.max(1, unitScale));
-        ctx.fillRect(lineX, centerY + 27 * unitScale, lineWidth, Math.max(1, unitScale));
+        ctx.fillRect(lineX, centerY - 26 * unitScale, lineWidth, Math.max(2, 2 * unitScale));
+        ctx.fillRect(lineX, centerY + 28 * unitScale, lineWidth, Math.max(2, 2 * unitScale));
         ctx.globalAlpha = alpha * 0.22;
-        ctx.fillRect(sweepX, centerY - 29 * unitScale, 72 * unitScale, 60 * unitScale);
+        ctx.fillRect(sweepX, centerY - 30 * unitScale, 76 * unitScale, 62 * unitScale);
         ctx.globalAlpha = alpha;
         ctx.shadowColor = accent;
         ctx.shadowBlur = 18 * unitScale;
         ctx.fillStyle = WHITE;
-        ctx.font = `900 ${compact ? 18 * unitScale : 27}px ui-monospace, monospace`;
+        ctx.font = `400 ${compact ? 18 * unitScale : 28}px ${FONT_DISPLAY}`;
         ctx.textAlign = "center";
-        ctx.fillText(state.transitionText, centerX, centerY + 9 * unitScale + (1 - alpha) * 10 * unitScale, WIDTH - 36 * unitScale);
+        ctx.fillText(state.transitionText, centerX, centerY + 10 * unitScale + (1 - alpha) * 10 * unitScale, WIDTH - 36 * unitScale);
         ctx.textAlign = "left";
         ctx.shadowBlur = 0;
         ctx.globalAlpha = 1;
@@ -492,32 +761,37 @@ export function renderHighway(
         const pulse = 0.58 + (Math.sin(nowSec * 14) + 1) * 0.21;
         const centerX = WIDTH / 2;
         const centerY = roadTop + (height - roadTop) * 0.11 + (compact ? 42 * unitScale : 44);
-        const lineWidth = compact ? WIDTH - 44 * unitScale : 540;
+        const lineWidth = compact ? WIDTH - 44 * unitScale : 560;
         const lineX = centerX - lineWidth / 2;
         ctx.save();
-        ctx.globalAlpha = pulse * 0.34;
+        ctx.globalAlpha = pulse * 0.42;
         ctx.fillStyle = "#2b0d18";
         ctx.fillRect(lineX, centerY - 26 * unitScale, lineWidth, 54 * unitScale);
+        // Checkered flag accent strip
+        const checkSize = 10 * unitScale;
+        const checks = Math.floor(lineWidth / checkSize);
         ctx.globalAlpha = pulse * 0.9;
-        ctx.fillStyle = "#ff536d";
-        ctx.fillRect(lineX, centerY - 26 * unitScale, lineWidth, Math.max(2, 2 * unitScale));
-        ctx.fillStyle = "#ffd166";
-        ctx.fillRect(lineX, centerY + 28 * unitScale, lineWidth, Math.max(2, 2 * unitScale));
+        for (let c = 0; c < checks; c++) {
+            ctx.fillStyle = c % 2 === 0 ? "#ff536d" : "#ffd166";
+            ctx.fillRect(lineX + c * checkSize, centerY - 28 * unitScale, checkSize, 3 * unitScale);
+            ctx.fillStyle = c % 2 === 0 ? "#ffd166" : "#ff536d";
+            ctx.fillRect(lineX + c * checkSize, centerY + 27 * unitScale, checkSize, 3 * unitScale);
+        }
         ctx.globalAlpha = 1;
         ctx.shadowColor = "#ff536d";
         ctx.shadowBlur = 16 * unitScale;
         ctx.fillStyle = "#fff5d6";
-        ctx.font = `900 ${compact ? 16 * unitScale : 22}px ui-monospace, monospace`;
+        ctx.font = `400 ${compact ? 15 * unitScale : 21}px ${FONT_DISPLAY}`;
         ctx.textAlign = "center";
         ctx.fillText(
-            `FINISH IN ${Math.ceil(state.timeRemaining)}s — CASH OUT ${state.pendingPoints} NOW!`,
+            `FINISH IN ${Math.ceil(state.timeRemaining)}s — BANK ${state.pendingPoints} NOW!`,
             centerX,
             centerY + 2 * unitScale,
             WIDTH - 32 * unitScale
         );
         ctx.shadowBlur = 0;
         ctx.fillStyle = "#ff9aa9";
-        ctx.font = `800 ${compact ? 10 * unitScale : 12}px ui-monospace, monospace`;
+        ctx.font = `700 ${compact ? 10 * unitScale : 12}px ${FONT_DATA}`;
         ctx.fillText("UNBANKED STACK IS LOST AT 0.0s", centerX, centerY + 20 * unitScale, WIDTH - 40 * unitScale);
         ctx.restore();
     }

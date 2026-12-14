@@ -68,14 +68,14 @@ function createMonitorFixture(initialEntries) {
     };
 }
 
-test("booth monitor renders top eight and highlights the highest score from today", () => {
+test("booth monitor renders top twelve and highlights the highest score from today", () => {
     const now = Date.now();
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
-    const entries = Array.from({ length: 10 }, (_, index) => ({
+    const entries = Array.from({ length: 14 }, (_, index) => ({
         id: `run-${index}`,
         tag: `P${String(index).padStart(3, "0")}`,
-        score: 1000 - index * 100,
+        score: 2000 - index * 100,
         maxStreak: 8 + index,
         createdAt: index === 0 ? yesterday.getTime() : now,
     }));
@@ -85,14 +85,15 @@ test("booth monitor renders top eight and highlights the highest score from toda
         assert.equal(fixture.elements.boothMonitor.hidden, false);
         assert.equal(fixture.elements.dailyLeaderTag.textContent, "P001");
         assert.match(fixture.elements.dailyLeaderAvatar.src, /^data:image\/svg\+xml,/);
-        assert.equal(fixture.elements.dailyLeaderScore.textContent, "900");
+        assert.equal(fixture.elements.dailyLeaderScore.textContent, "1900");
         assert.equal(fixture.elements.dailyLeaderStreak.textContent, "9x STREAK");
-        assert.equal(fixture.elements.boothBoardList.children.length, 8);
+        assert.equal(fixture.elements.boothBoardList.children.length, 12);
         assert.equal(fixture.elements.boothBoardList.children[0].className, "monitor-row is-top-run");
         assert.equal(fixture.elements.boothBoardList.children[1].className, "monitor-row is-daily-leader");
         assert.equal(fixture.elements.boothBoardList.children[0].children[0].textContent, "#1");
         assert.match(fixture.elements.boothBoardList.children[0].children[1].children[0].src, /^data:image\/svg\+xml,/);
-        assert.equal(fixture.elements.boothBoardList.children.at(-1).dataset.entryId, "run-7");
+        assert.equal(fixture.elements.boothBoardList.children.at(-1).dataset.entryId, "run-11");
+        assert.equal(fixture.elements.boothBoardList.children.at(-1).children[0].textContent, "#12");
         assert.match(fixture.elements.boothBoardStatus.textContent, /LOCAL LIVE BOARD · UPDATED/);
         dispose();
         assert.equal(fixture.clearedInterval, true);
