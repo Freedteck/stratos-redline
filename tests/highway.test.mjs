@@ -1,0 +1,208 @@
+import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
+import test from "node:test";
+
+registerHooks({
+    resolve(specifier, context, nextResolve) {
+        if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
+            return nextResolve(`${specifier}.ts`, context);
+        }
+        return nextResolve(specifier, context);
+    },
+});
+
+const { GAME_CONFIG } = await import("../src/config.ts");
+const { HighwaySimulation } = await import("../src/highway.ts");
+
+function addEntity(game, type, lane = 1, depth = 0.59) {
+    game.state.entities.push({ id: 1000 + game.state.entities.length, type, lane, depth, value: 100 });
+}
+
+test("runs for 75 seconds with stage transitions at 25 and 50 seconds", () => {
+    const game = new HighwaySimulation(() => 0.99);
+    assert.equal(game.state.timeRemaining, 75);
+    assert.equal(GAME_CONFIG.roundDurationSec, 75);
+
+    game.step(25);
+    assert.equal(game.state.timeRemaining, 50);
+    assert.equal(game.state.stage, 2);
+    assert.equal(game.state.speed, GAME_CONFIG.maxSpeed < 620 ? GAME_CONFIG.maxSpeed : 620);
+    assert.equal(game.state.transitionText, "STAGE 2: SHIFT & WEAVE");
+
+    game.step(25);
+    assert.equal(game.state.timeRemaining, 25);
+    assert.equal(game.state.stage, 3);
+    assert.equal(game.state.speed, GAME_CONFIG.maxSpeed);
+    assert.equal(game.state.transitionText, "STAGE 3: FINAL OVERDRIVE");
+
+    game.step(25);
+    assert.equal(game.state.timeRemaining, 0);
+    assert.equal(game.state.stage, 3);
+});
+
+test("spawns safe two-lane pickup lines early and raises core value in final stage", () => {
+    const game = new HighwaySimulation(() => 0.99);
+    game.step(1.7);
+    assert.equal(game.state.entities.length, 2);
+    assert.ok(game.state.entities.every((entity) => entity.type === "core" && entity.value === 100));
+    assert.notEqual(game.state.entities[0].lane, game.state.entities[1].lane);
+
+    game.step(48.3);
+    assert.equal(game.state.stage, 3);
+    game.step(1.1);
+    assert.ok(game.state.entities.some((entity) => entity.type === "core" && entity.value === 225));
+});
+
+test("uses visual car overlap for pickup collision and misses a separated lane", () => {
+    const hit = new HighwaySimulation();
+    addEntity(hit, "core");
+    hit.step(0.05);
+    assert.equal(hit.state.pendingPoints, 100);
+    assert.equal(hit.state.hits, 1);
+    assert.equal(hit.state.streak, 1);
+    assert.deepEqual(hit.drainEvents().map((event) => event.type), ["pickup"]);
+
+    const miss = new HighwaySimulation();
+    miss.setLane(2);
+    miss.state.carPosition = 2;
+    addEntity(miss, "core", 0);
+    miss.step(0.9);
+    assert.equal(miss.state.pendingPoints, 0);
+    assert.equal(miss.state.hits, 0);
+    assert.equal(miss.state.entities.length, 0);
+});
+
+test("collects pickups at first front-bumper overlap rather than at the car center depth", () => {
+    const game = new HighwaySimulation();
+    addEntity(game, "core", 1, 0.38);
+    game.step(0.15);
+
+    assert.equal(game.state.pendingPoints, 100);
+    assert.equal(game.state.hits, 1);
+    const [event] = game.drainEvents();
+    assert.equal(event.type, "pickup");
+    assert.ok(event.contact.y < 172 + 0.6 * (540 - 172));
+});
+
+test("all entity types collide on their perspective bounds and only once", () => {
+    for (const type of ["core", "drain", "wipeout"]) {
+        const game = new HighwaySimulation();
+        game.state.pendingPoints = 500;
+        addEntity(game, type, 1, 0.38);
+        game.step(0.25);
+
+        const events = game.drainEvents();
+        assert.equal(events.length, 1, `${type} should emit one contact event`);
+        assert.equal(events[0].type, type === "core" ? "pickup" : type);
+        assert.ok(events[0].contact.y < 172 + 0.6 * (540 - 172));
+        if (type === "drain") assert.equal(events[0].lostPoints, 200);
+        if (type === "wipeout") assert.equal(events[0].lostPoints, 500);
+    }
+});
+
+test("uses the smoothly moving car position to resolve lane-transition contacts", () => {
+    const game = new HighwaySimulation();
+    addEntity(game, "core", 1, 0.405);
+    game.setLane(0);
+    game.step(0.03);
+
+    assert.equal(game.state.hits, 1);
+    assert.equal(game.state.pendingPoints, 100);
+});
+
+test("scales the same front-to-body collision window to tall mobile canvases", () => {
+    const game = new HighwaySimulation();
+    addEntity(game, "core", 1, 0.38);
+    game.step(0.45, 1115);
+
+    assert.equal(game.state.hits, 1);
+    const [event] = game.drainEvents();
+    assert.ok(event.contact.y < 172 / 540 * 1115 + 0.6 * (1115 - 172 / 540 * 1115));
+});
+
+test("drain hazards cut the stack by forty percent and step down the streak", () => {
+    const game = new HighwaySimulation();
+    game.state.pendingPoints = 101;
+    game.state.streak = 4;
+    addEntity(game, "drain");
+    game.step(0.05);
+
+    assert.equal(game.state.pendingPoints, 61);
+    assert.equal(game.state.streak, 2);
+    assert.equal(game.state.chokes, 1);
+    assert.equal(game.state.shake, 5);
+    const [event] = game.drainEvents();
+    assert.equal(event.type, "drain");
+    assert.equal(event.lostPoints, 40);
+});
+
+test("wipeouts clear the risk stack and streak while cash out banks and resets multiplier", () => {
+    const game = new HighwaySimulation();
+    game.state.pendingPoints = 900;
+    game.state.streak = 7;
+    addEntity(game, "wipeout");
+    game.step(0.05);
+    assert.equal(game.state.pendingPoints, 0);
+    assert.equal(game.state.streak, 0);
+    assert.equal(game.state.chokes, 1);
+    assert.equal(game.state.shake, 12);
+
+    game.state.pendingPoints = 450;
+    game.state.streak = 6;
+    assert.equal(game.cashOut(), 450);
+    assert.equal(game.state.totalScore, 450);
+    assert.equal(game.state.pendingPoints, 0);
+    assert.equal(game.state.streak, 0);
+    assert.equal(game.state.cashOuts, 1);
+    assert.equal(game.cashOut(), 0);
+});
+
+test("clamps lane selection and interpolates the car smoothly", () => {
+    const game = new HighwaySimulation();
+    game.setLane(-1);
+    assert.equal(game.state.lane, 0);
+    game.step(0.1);
+    assert.ok(game.state.carPosition < 1 && game.state.carPosition > 0);
+    game.shiftLane(1);
+    game.shiftLane(1);
+    assert.equal(game.state.lane, 2);
+});
+
+test("generates navigable multi-lane formations in stages 2 and 3", () => {
+    for (const [elapsed, roll] of [[25, 0.1], [25, 0.35], [25, 0.6], [50, 0.12], [50, 0.4], [50, 0.8]]) {
+        let index = 0;
+        const rolls = [roll, 0.1, 0.7];
+        const game = new HighwaySimulation(() => rolls[index++ % rolls.length]);
+        game.step(elapsed);
+        game.state.entities = [];
+        game.spawnElapsed = 0;
+        game.step(1.1);
+        const wave = game.state.entities;
+        assert.ok(wave.length >= 2, `expected multi-lane wave at ${elapsed}s with roll ${roll}`);
+        const lanes = new Set(wave.map((entity) => entity.lane));
+        assert.equal(lanes.size, wave.length, "entities in a wave should occupy distinct lanes");
+        const hazardLanes = new Set(wave.filter((entity) => entity.type !== "core").map((entity) => entity.lane));
+        assert.ok(hazardLanes.size <= 2, "at least one lane must remain hazard-free");
+    }
+});
+
+test("awards multiplier-scaled near-miss bonus once when grazing an adjacent hazard", () => {
+    const graze = new HighwaySimulation();
+    graze.state.streak = 4; // 3x multiplier
+    addEntity(graze, "wipeout", 0, 0.56);
+    graze.step(0.45);
+    assert.equal(graze.state.nearMisses, 1);
+    assert.equal(graze.state.pendingPoints, 120);
+    const events = graze.drainEvents();
+    assert.equal(events.length, 1);
+    assert.equal(events[0].type, "nearMiss");
+    assert.equal(events[0].points, 120);
+
+    const distant = new HighwaySimulation();
+    distant.setLane(2);
+    distant.state.carPosition = 2;
+    addEntity(distant, "wipeout", 0, 0.56);
+    distant.step(0.45);
+    assert.equal(distant.state.nearMisses, 0);
+    assert.equal(distant.state.pendingPoints, 0);
+});
