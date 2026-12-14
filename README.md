@@ -2,21 +2,21 @@
 
 **Ride the Redline · Bank Before Wipeout — a zero-dependency 2.5D three-lane arcade booth racer built for the Cloud9 × JetBrains "Sky's the Limit" Hackathon (`Category 3: Event Mini Game`).**
 
-Every 75-second run is a live nerve test between **greed and discipline**: thread high-speed highway chicanes to stack mint Nitro Cores and **Near-Miss (`CLOSE +points`)** graze bonuses up to an **`8x` multiplier**, or hit **`BANK TO VAULT`** to lock your unbanked stack into your Vault Score before an amber **EMP Strip (`-40%`)**, a crimson **Roadblock Wipeout (`0`)**, or the **`0.0s` Checkered Flag** wipes everything on the table.
+Every 75-second run is a live nerve test between **greed and discipline**: pick your machine (**`GT SUPERCAR`** or **`APEX SUPERBIKE`**), thread high-speed highway chicanes to stack mint Nitro Cores and **Near-Miss (`CLOSE +points`)** graze bonuses up to an **`8x` multiplier**, or hit **`BANK TO VAULT`** to lock your unbanked stack into your Vault Score before an amber **EMP Strip (`-35%` Car / `-50%` Bike)**, a crimson **Roadblock Wipeout (`0`)**, or the **`0.0s` Checkered Flag** wipes everything on the table.
 
 ---
 
 ## Why It Works on a Live Cloud9 × JetBrains Event Floor
 
-- **Live 60fps Arcade Attract Cabinet**: The start screen runs a deterministic AI demo driver weaving through oncoming traffic on the live 2.5D highway with two-tone rumble curbs, overhead light gantries, and a bold `STRATOS REDLINE` marquee + `F1` 5-light start gantry (`3..2..1..GO!`).
+- **Live 60fps Arcade Attract Cabinet & Zero-Friction Vehicle Toggle**: The start screen runs a deterministic AI demo driver weaving through oncoming traffic on the live 2.5D highway with two-tone rumble curbs, overhead light gantries, and a bold `STRATOS REDLINE` marquee + `F1` 5-light start gantry (`3..2..1..GO!`). Switch between **`GT SUPERCAR`** (armored `49px` chassis, `-35%` EMP drain) and **`APEX SUPERBIKE`** (agile `34px` leaning cyber-bike with avatar-tinted helmet, `+25%` Near-Miss bonus, `-50%` EMP drain) right in the launch dock—live on the attract highway—with zero extra screens.
 - **True Motorsport Cockpit HUD**: Skewed corner telemetry plates (`STAGE`, top-center arcade `TIME` clock, `VAULT SCORE` with live `BEAT #N` target chaser, `AT-RISK STACK` + `MULT` reactor, and a digital `KM/H` speedometer + curved RPM/Boost tachometer + Gear indicator).
-- **Dual-Screen Live Arena Broadcast (`?board=1`) — Zero Wi-Fi Needed**: Open the game on the player station and open `?board=1` in a second window dragged to an overhead HDMI TV. Displays an elevated **Top-3 Podium**, `#4–#8` challengers, **Today's Fastest Driver**, and a live **Recent Runs** ticker—powered by `localStorage` `storage` events + `1s` offline polling across Top 8 (`skyline_clutch_leaderboard_v1`) and Today's Live Runs (`skyline_clutch_daily_runs_v1`).
+- **Dual-Screen Live Arena Broadcast (`?board=1`) — Zero Wi-Fi Needed**: Open the game on the player station and open `?board=1` in a second window dragged to an overhead HDMI TV. Displays an elevated **Top-3 Podium**, **`#4–#12` challengers (Top 12)**, **Today's Fastest Driver**, and a live **Recent Runs** ticker—powered by `localStorage` `storage` events + `1s` offline polling across `skyline_clutch_leaderboard_v1` (in-game screens show Top 8; `?board=1` shows Top 12) and Today's Live Runs (`skyline_clutch_daily_runs_v1`).
 - **Frictionless Multi-Visitor Kiosk Handoff**:
   - Auto-generates unique callsigns (`RACER-01`, `RACER-02`, …) with optional `1–12` character custom Driver Callsigns before or after a run.
   - **`RACE AGAIN [SPACE]`** lets the same driver run an instant rematch; **`NEW RACER`** (or the automatic `25s` inactivity timer) resets cleanly to `attract` with the next callsign ready.
   - Staff-safe two-click **`Reset Board`** (`Confirm Reset?`) clears test runs and resets numbering cleanly back to `RACER-01`.
-- **Collectible End-of-Run Card (`800×420` PNG + Native Share)**: Renders a rarity-tiered (`ROOKIE` / `CIRCUIT` / `APEX` / `OVERDRIVE`) motorsport Collector Card (`stratos-redline-card.png`) with deterministic cyber-racer helmet avatar, run archetype, supercar silhouette watermark, local `JetBrains × Cloud9` event lockup, and stable edition code (`RUN #042`). Supports `navigator.share` with automatic PNG download + clipboard caption fallback.
-- **100% Offline Audio & Bundled Assets**: Real `CC0 1.0 Public Domain` `.ogg` soundtrack loops, speed-reactive revving sports-car engine loop, and arcade SFX (`public/audio/` + `CREDITS.md`) routed through a Web Audio `DynamicsCompressorNode` with automatic procedural synthesis fallback, plus locally bundled SIL OFL `.woff2` fonts (`Russo One`, `Barlow Condensed`, `JetBrains Mono`) and local `public/logos/` SVGs.
+- **Collectible End-of-Run Card (`800×420` PNG + Native Share)**: Renders a rarity-tiered (`ROOKIE` / `CIRCUIT` / `APEX` / `OVERDRIVE`) motorsport Collector Card (`stratos-redline-card.png`) with deterministic cyber-racer helmet avatar, **`GT SUPERCAR` / `APEX SUPERBIKE`** class badge & silhouette watermark, run archetype, local `JetBrains × Cloud9` event lockup, and stable edition code (`RUN #042`). Supports `navigator.share` with automatic PNG download + clipboard caption fallback.
+- **100% Offline Audio & Bundled Assets**: Real `CC0 1.0 Public Domain` `.ogg` soundtrack loops, vehicle-tuned revving engine loop, and start-gantry SFX (`public/audio/` + `CREDITS.md`) paired with crisp low-pass filtered Web Audio road SFX routed through a shared `DynamicsCompressorNode` (`6:1` ratio) with `"CLICK FOR SOUND"` unlock status, locally bundled SIL OFL `.woff2` fonts (`Russo One`, `Barlow Condensed`, `JetBrains Mono`), and local `public/logos/` SVGs.
 
 ---
 
@@ -24,9 +24,10 @@ Every 75-second run is a live nerve test between **greed and discipline**: threa
 
 | Action | Desktop (Keyboard / Mouse) | Mobile / Touch (`<= 768px`) |
 | :--- | :--- | :--- |
-| **Start Run** | `Space`, `Enter`, or click **START RUN** | Tap **START RUN** |
+| **Launch Run** | `Space`, `Enter`, or click **LAUNCH RUN** | Tap **LAUNCH RUN** |
+| **Select Vehicle** | Click **`GT CAR`** or **`SUPERBIKE`** in launch dock | Tap **`GT CAR`** or **`SUPERBIKE`** |
 | **Steer Lanes** | `A` / `D`, `←` / `→`, or click Left / Center / Right lane | Tap **`◀ LEFT`** / **`RIGHT ▶`**, tap lane, or swipe |
-| **Cash Out (Bank Stack)** | `Space`, `Shift`, `E`, `Right-Click`, or **CASH OUT** button | Tap prominent **`CASH OUT`** button |
+| **Bank to Vault** | `Space`, `Shift`, `E`, `Right-Click`, or **BANK TO VAULT** | Tap prominent **`BANK TO VAULT`** button |
 | **Mute / Unmute Audio** | Top-bar speaker toggle | Top-bar speaker toggle |
 
 *(All gameplay keyboard shortcuts are automatically suppressed while typing in Racer ID inputs.)*

@@ -1,4 +1,5 @@
 import { computeArchetype, type RunStats } from "./archetype";
+import { VEHICLE_SPECS, type VehicleType } from "./highwayGeometry";
 import { sanitizeRacerName } from "./leaderboard";
 import { renderRacerAvatar } from "./racerAvatar";
 
@@ -70,13 +71,37 @@ function drawSupercarWatermark(ctx: CanvasRenderingContext2D, accent: string): v
     ctx.restore();
 }
 
+function drawSuperbikeWatermark(ctx: CanvasRenderingContext2D, accent: string): void {
+    ctx.save();
+    ctx.globalAlpha = 0.09;
+    ctx.fillStyle = accent;
+    ctx.beginPath();
+    ctx.moveTo(548, 342);
+    ctx.lineTo(576, 312);
+    ctx.lineTo(616, 304);
+    ctx.lineTo(646, 286);
+    ctx.lineTo(682, 286);
+    ctx.lineTo(726, 308);
+    ctx.lineTo(756, 334);
+    ctx.lineTo(740, 346);
+    ctx.lineTo(698, 346);
+    ctx.lineTo(682, 332);
+    ctx.lineTo(612, 334);
+    ctx.lineTo(594, 346);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+}
+
 export function renderClutchCard(
     ctx: CanvasRenderingContext2D,
     stats: RunStats,
-    tag?: string
+    tag?: string,
+    vehicle: VehicleType = "car"
 ): void {
     const archetype = computeArchetype(stats);
     const rarity = computeCardRarity(stats);
+    const vehicleLabel = VEHICLE_SPECS[vehicle].label;
     const accuracy = Math.round(stats.hits / Math.max(1, stats.hits + stats.chokes) * 100);
     const playerTag = sanitizeTag(tag);
 
@@ -130,7 +155,11 @@ export function renderClutchCard(
     }
     ctx.restore();
 
-    drawSupercarWatermark(ctx, rarity.accent);
+    if (vehicle === "bike") {
+        drawSuperbikeWatermark(ctx, rarity.accent);
+    } else {
+        drawSupercarWatermark(ctx, rarity.accent);
+    }
 
     ctx.fillStyle = rarity.accent;
     ctx.globalAlpha = 0.92;
@@ -174,15 +203,24 @@ export function renderClutchCard(
     ctx.font = `italic 800 12px ${raceFont}`;
     ctx.fillText("DRIVER CALLSIGN", 154, 134);
     ctx.fillStyle = "#ffffff";
-    ctx.font = `400 36px ${displayFont}`;
-    ctx.fillText(playerTag, 154, 178, 340);
+    ctx.font = `400 34px ${displayFont}`;
+    ctx.fillText(playerTag, 154, 173, 332);
+
+    // Vehicle Class Badge
+    ctx.fillStyle = "rgba(84, 212, 255, 0.16)";
+    ctx.fillRect(154, 183, 154, 21);
+    ctx.fillStyle = rarity.accent;
+    ctx.fillRect(154, 183, 3, 21);
+    ctx.fillStyle = "#dff7ff";
+    ctx.font = `800 11px ${monoFont}`;
+    ctx.fillText(vehicleLabel, 165, 197);
 
     ctx.fillStyle = rarity.accent;
-    ctx.font = `italic 900 26px ${raceFont}`;
-    ctx.fillText(archetype.title, 58, 228);
+    ctx.font = `italic 900 25px ${raceFont}`;
+    ctx.fillText(archetype.title, 58, 236);
     ctx.fillStyle = "#c6d3e2";
     ctx.font = `600 16px ${raceFont}`;
-    ctx.fillText(archetype.subtitle, 58, 253, 410);
+    ctx.fillText(archetype.subtitle, 58, 259, 410);
 
     ctx.fillStyle = "#7f94ac";
     ctx.font = `italic 800 13px ${raceFont}`;
@@ -250,13 +288,18 @@ export type ClutchCardShareResult =
     | { status: "cancelled" }
     | { status: "fallback"; copied: boolean };
 
-function createCardCanvas(stats: RunStats, tag: string | undefined, documentRef: Document): HTMLCanvasElement {
+function createCardCanvas(
+    stats: RunStats,
+    tag: string | undefined,
+    documentRef: Document,
+    vehicle: VehicleType = "car"
+): HTMLCanvasElement {
     const canvas = documentRef.createElement("canvas");
     canvas.width = CLUTCH_CARD_WIDTH;
     canvas.height = CLUTCH_CARD_HEIGHT;
     const ctx = canvas.getContext("2d");
     if (!ctx) throw new Error("Could not initialize Clutch Card canvas context.");
-    renderClutchCard(ctx, stats, tag);
+    renderClutchCard(ctx, stats, tag, vehicle);
     return canvas;
 }
 
@@ -273,29 +316,32 @@ function triggerDownload(canvas: HTMLCanvasElement, documentRef: Document): void
     }
 }
 
-export function createClutchCardCaption(stats: RunStats, tag?: string): string {
+export function createClutchCardCaption(stats: RunStats, tag?: string, vehicle: VehicleType = "car"): string {
     const playerTag = sanitizeTag(tag);
     const archetype = computeArchetype(stats);
     const rarity = computeCardRarity(stats);
-    return `STRATOS REDLINE · ${playerTag} scored ${stats.totalScore} · ${rarity.title} · ${archetype.title} · ${getClutchRunCode(stats)} · best streak ${stats.maxStreak} · ${stats.cashOuts} cash-outs`;
+    const vehicleLabel = VEHICLE_SPECS[vehicle].label;
+    return `STRATOS REDLINE · ${playerTag} (${vehicleLabel}) scored ${stats.totalScore} · ${rarity.title} · ${archetype.title} · ${getClutchRunCode(stats)} · best streak ${stats.maxStreak} · ${stats.cashOuts} cash-outs`;
 }
 
 export function downloadClutchCard(
     stats: RunStats,
     tag?: string,
-    documentRef: Document = document
+    documentRef: Document = document,
+    vehicle: VehicleType = "car"
 ): void {
-    triggerDownload(createCardCanvas(stats, tag, documentRef), documentRef);
+    triggerDownload(createCardCanvas(stats, tag, documentRef, vehicle), documentRef);
 }
 
 export async function shareClutchCard(
     stats: RunStats,
     tag?: string,
     documentRef: Document = document,
-    navigatorRef: ClutchCardShareNavigator = navigator
+    navigatorRef: ClutchCardShareNavigator = navigator,
+    vehicle: VehicleType = "car"
 ): Promise<ClutchCardShareResult> {
-    const canvas = createCardCanvas(stats, tag, documentRef);
-    const text = createClutchCardCaption(stats, tag);
+    const canvas = createCardCanvas(stats, tag, documentRef, vehicle);
+    const text = createClutchCardCaption(stats, tag, vehicle);
     const FileConstructor = (documentRef.defaultView as (Window & typeof globalThis) | null)?.File ?? globalThis.File;
 
     if (navigatorRef.share && FileConstructor) {

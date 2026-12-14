@@ -29,6 +29,11 @@ function getDesign(name: string) {
     };
 }
 
+export function getRacerAvatarPalette(name: string): { accent: string; highlight: string } {
+    const design = getDesign(name);
+    return { accent: design.accent, highlight: design.highlight };
+}
+
 export function createRacerAvatarSvg(name: string): string {
     const design = getDesign(name);
     const visorX = 48 + design.visorShift;

@@ -23,5 +23,6 @@ SOFTWARE.
 ---
 
 Bundled Font Licenses (SIL Open Font License 1.1):
+- Russo One (`public/fonts/russo-one-400.woff2`): see `public/fonts/RUSSO-ONE-LICENSE.txt`
 - Barlow Condensed (`public/fonts/barlow-condensed-*.woff2`): see `public/fonts/BARLOW-LICENSE.txt`
 - JetBrains Mono (`public/fonts/jetbrains-mono-*.woff2`): see `public/fonts/JETBRAINS-MONO-LICENSE.txt`

@@ -1,11 +1,16 @@
+import type { VehicleType } from "./highwayGeometry";
+
 const MUSIC_GAIN = 0.3;
 const MENU_MUSIC_GAIN = 0.36;
 const ENGINE_GAIN = 0.11;
 const STAGE_MUSIC_RATES: readonly [number, number, number] = [1.0, 1.025, 1.05];
-const MIN_ENGINE_RATE = 0.9;
-const MAX_ENGINE_RATE = 1.45;
+const CAR_MIN_ENGINE_RATE = 0.9;
+const CAR_MAX_ENGINE_RATE = 1.45;
+const BIKE_MIN_ENGINE_RATE = 1.02;
+const BIKE_MAX_ENGINE_RATE = 1.52;
 const LOOP_KEYS = new Set<AudioAssetKey>(["bgmMenu", "bgmRace", "engineLoop"]);
-const SFX_COOLDOWNS: Partial<Record<AudioAssetKey, number>> = {
+type SfxCooldownKey = AudioAssetKey | "steer" | "pickup" | "nearMiss" | "drain" | "wipeout" | "cashOut" | "warning";
+const SFX_COOLDOWNS: Partial<Record<SfxCooldownKey, number>> = {
     steer: 0.14,
     pickup: 0.07,
     nearMiss: 0.18,
@@ -17,13 +22,6 @@ const SFX_COOLDOWNS: Partial<Record<AudioAssetKey, number>> = {
     launch: 0.08,
 };
 const SFX_MAX_DURATIONS: Partial<Record<AudioAssetKey, number>> = {
-    steer: 0.22,
-    pickup: 0.32,
-    nearMiss: 0.34,
-    drain: 0.48,
-    wipeout: 0.7,
-    cashOut: 0.5,
-    warning: 0.42,
     countdown: 0.32,
     launch: 0.75,
 };
@@ -34,13 +32,6 @@ export const AUDIO_ASSET_PATHS = {
     engineLoop: "/audio/engine-loop.ogg",
     countdown: "/audio/sfx-countdown.ogg",
     launch: "/audio/sfx-launch.ogg",
-    pickup: "/audio/sfx-pickup.ogg",
-    nearMiss: "/audio/sfx-nearmiss.ogg",
-    cashOut: "/audio/sfx-cashout.ogg",
-    drain: "/audio/sfx-drain.ogg",
-    wipeout: "/audio/sfx-wipeout.ogg",
-    warning: "/audio/sfx-warning.ogg",
-    steer: "/audio/sfx-steer.ogg",
 } as const;
 
 export type AudioAssetKey = keyof typeof AUDIO_ASSET_PATHS;
@@ -63,7 +54,7 @@ export class GrayboxAudio {
     private preloadStarted = false;
     private readonly buffers = new Map<AudioAssetKey, AudioBuffer>();
     private readonly failedAssets = new Set<AudioAssetKey>();
-    private readonly lastPlayedAt = new Map<AudioAssetKey, number>();
+    private readonly lastPlayedAt = new Map<SfxCooldownKey, number>();
     private readonly stateListeners = new Set<(suspended: boolean) => void>();
     private raceLoopSource: AudioBufferSourceNode | null = null;
     private menuLoopSource: AudioBufferSourceNode | null = null;
@@ -213,7 +204,7 @@ export class GrayboxAudio {
         return this.muted;
     }
 
-    private canTriggerSfx(ctx: AudioContext, key: AudioAssetKey): boolean {
+    private canTriggerSfx(ctx: AudioContext, key: SfxCooldownKey): boolean {
         const cooldown = SFX_COOLDOWNS[key] ?? 0;
         if (cooldown <= 0) return true;
         const last = this.lastPlayedAt.get(key);
@@ -516,20 +507,26 @@ export class GrayboxAudio {
         this.updateMenuMusic();
     }
 
-    public updateEngine(speed: number, streak: number, steering = 0): void {
+    public updateEngine(speed: number, streak: number, steering = 0, vehicle: VehicleType = "car"): void {
         if (!this.musicActive || !this.ctx || !this.engineLoopSource) return;
         const speedNorm = Math.max(0, Math.min(1, (speed - 320) / 630));
         const streakBoost = Math.min(0.14, Math.max(0, streak) * 0.018);
         const steerDelta = Math.min(0.02, Math.abs(steering) * 0.02);
+        const isBike = vehicle === "bike";
+        const minRate = isBike ? BIKE_MIN_ENGINE_RATE : CAR_MIN_ENGINE_RATE;
+        const maxRate = isBike ? BIKE_MAX_ENGINE_RATE : CAR_MAX_ENGINE_RATE;
+        const rateSpan = isBike ? 0.34 : 0.39;
         const targetRate = Math.min(
-            MAX_ENGINE_RATE,
-            Math.max(MIN_ENGINE_RATE, MIN_ENGINE_RATE + speedNorm * 0.39 + streakBoost + steerDelta)
+            maxRate,
+            Math.max(minRate, minRate + speedNorm * rateSpan + streakBoost + steerDelta)
         );
         if (this.engineLoopSource.playbackRate) {
             this.engineLoopSource.playbackRate.setTargetAtTime(targetRate, this.ctx.currentTime, 0.14);
         }
         if (this.engineFilter?.frequency) {
-            const targetFreq = 480 + speedNorm * 580 + Math.min(140, Math.max(0, streak) * 16);
+            const targetFreq = isBike
+                ? Math.min(1350, 560 + speedNorm * 640 + Math.min(150, Math.max(0, streak) * 18))
+                : Math.min(1200, 480 + speedNorm * 580 + Math.min(140, Math.max(0, streak) * 16));
             this.engineFilter.frequency.setTargetAtTime(targetFreq, this.ctx.currentTime, 0.14);
         }
     }
@@ -671,7 +668,7 @@ export class GrayboxAudio {
         const source = ctx.createBufferSource();
         source.buffer = buffer;
         source.loop = true;
-        source.playbackRate?.setValueAtTime?.(MIN_ENGINE_RATE, ctx.currentTime);
+        source.playbackRate?.setValueAtTime?.(CAR_MIN_ENGINE_RATE, ctx.currentTime);
         if (typeof ctx.createBiquadFilter === "function") {
             if (!this.engineFilter) {
                 const filter = ctx.createBiquadFilter();

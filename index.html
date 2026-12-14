@@ -61,11 +61,21 @@
 
                 <div class="legend-strip" aria-label="Road entities">
                     <span class="legend-badge is-core"><span class="legend-icon">◆</span><span>NITRO CORE +PTS</span></span>
-                    <span class="legend-badge is-drain"><span class="legend-icon">▲</span><span>EMP STRIP -40%</span></span>
+                    <span class="legend-badge is-drain"><span class="legend-icon">▲</span><span id="empLegendText">EMP STRIP -35%</span></span>
                     <span class="legend-badge is-wipeout"><span class="legend-icon">✕</span><span>ROADBLOCK WIPEOUT</span></span>
                 </div>
 
                 <div class="launch-dock">
+                    <div class="vehicle-toggle" role="radiogroup" aria-label="Vehicle class">
+                        <button id="vehicleCarBtn" type="button" class="vehicle-option is-active" data-vehicle="car" role="radio" aria-checked="true">
+                            <span class="vehicle-name">GT CAR</span>
+                            <span class="vehicle-spec">ARMORED · EMP -35%</span>
+                        </button>
+                        <button id="vehicleBikeBtn" type="button" class="vehicle-option" data-vehicle="bike" role="radio" aria-checked="false">
+                            <span class="vehicle-name">SUPERBIKE</span>
+                            <span class="vehicle-spec">+25% GRAZE · EMP -50%</span>
+                        </button>
+                    </div>
                     <div class="driver-plate">
                         <label for="startNameInput">DRIVER CALLSIGN</label>
                         <input id="startNameInput" type="text" maxlength="12" autocomplete="off" spellcheck="false" aria-label="Driver callsign" />
@@ -102,6 +112,7 @@
                         <strong id="finalScore">0</strong>
                     </div>
                     <div class="archetype-summary">
+                        <span id="resultVehicleBadge" class="result-vehicle-badge">GT SUPERCAR</span>
                         <h3 id="archetypeTitle">STAGE ROOKIE</h3>
                         <p id="archetypeSubtitle">Warming up the tires.</p>
                     </div>

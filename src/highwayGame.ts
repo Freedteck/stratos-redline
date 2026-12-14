@@ -11,6 +11,7 @@ import {
     type LeaderboardEntry,
 } from "./leaderboard";
 import { computeAttractSteering, HighwaySimulation, type HighwayEvent, type HighwayState } from "./highway";
+import { VEHICLE_SPECS, type VehicleType } from "./highwayGeometry";
 import { HIGHWAY_CONTACT_EFFECT_LIFETIME_SEC, renderHighway, type HighwayContactEffect } from "./highwayRenderer";
 import { createRacerAvatarDataUrl } from "./racerAvatar";
 
@@ -41,6 +42,10 @@ export interface BoothUI {
     tagInput: HTMLInputElement;
     startNameInput: HTMLInputElement;
     startBtn: HTMLButtonElement;
+    vehicleCarBtn?: HTMLButtonElement | null;
+    vehicleBikeBtn?: HTMLButtonElement | null;
+    empLegendText?: HTMLElement | null;
+    resultVehicleBadge?: HTMLElement | null;
     laneLeftBtn: HTMLButtonElement;
     laneRightBtn: HTMLButtonElement;
     saveScoreBtn: HTMLButtonElement;
@@ -83,6 +88,7 @@ export class SkylineClutchGraybox {
     private touchStart: TouchStart | null = null;
     private currentPlayerName = "";
     private runFallbackName = "";
+    private selectedVehicle: VehicleType = "car";
     private lastWarningSecond = 0;
     public phase: GamePhase = "attract";
 
@@ -101,6 +107,7 @@ export class SkylineClutchGraybox {
         ui.startNameInput.value = this.currentPlayerName;
         this.resizeCanvas();
         this.bindEvents();
+        this.syncVehicleUi();
         this.syncUi();
         this.refreshLeaderboard();
     }
@@ -111,6 +118,38 @@ export class SkylineClutchGraybox {
 
     public get roundStats(): Pick<HighwayState, "maxStreak" | "hits" | "nearMisses" | "chokes" | "cashOuts"> {
         return this.state;
+    }
+
+    public setVehicle(vehicle: VehicleType): void {
+        this.selectedVehicle = vehicle;
+        this.simulation.setVehicle(vehicle);
+        this.demoSimulation.setVehicle(vehicle);
+        this.syncVehicleUi();
+        if (this.phase === "gameover") {
+            this.renderCardPreview();
+        }
+    }
+
+    public getVehicle(): VehicleType {
+        return this.selectedVehicle;
+    }
+
+    private syncVehicleUi(): void {
+        const isCar = this.selectedVehicle === "car";
+        if (this.ui.vehicleCarBtn) {
+            this.ui.vehicleCarBtn.classList?.toggle?.("is-active", isCar);
+            this.ui.vehicleCarBtn.setAttribute?.("aria-checked", isCar ? "true" : "false");
+        }
+        if (this.ui.vehicleBikeBtn) {
+            this.ui.vehicleBikeBtn.classList?.toggle?.("is-active", !isCar);
+            this.ui.vehicleBikeBtn.setAttribute?.("aria-checked", !isCar ? "true" : "false");
+        }
+        if (this.ui.empLegendText) {
+            this.ui.empLegendText.textContent = isCar ? "EMP STRIP -35%" : "EMP STRIP -50%";
+        }
+        if (this.ui.resultVehicleBadge) {
+            this.ui.resultVehicleBadge.textContent = VEHICLE_SPECS[this.selectedVehicle].label;
+        }
     }
 
     public start(): void {
@@ -138,7 +177,7 @@ export class SkylineClutchGraybox {
         if (this.phase === "playing") {
             this.simulation.step(elapsed, this.logicalHeight);
             this.audio.updateMusic(this.state.stage);
-            this.audio.updateEngine?.(this.state.speed, this.state.streak, this.state.steering);
+            this.audio.updateEngine?.(this.state.speed, this.state.streak, this.state.steering, this.selectedVehicle);
             this.processEvents();
             this.syncCashOutUrgency();
             if (this.state.timeRemaining > 0 && this.state.timeRemaining <= 5 && this.state.pendingPoints > 0) {
@@ -215,7 +254,7 @@ export class SkylineClutchGraybox {
                 this.logicalHeight,
                 this.getUnitScale(),
                 this.demoContactEffects,
-                { demoMode: true }
+                { demoMode: true, playerName: this.currentPlayerName || this.runFallbackName || "RACER" }
             );
             return;
         }
@@ -227,7 +266,7 @@ export class SkylineClutchGraybox {
             this.logicalHeight,
             this.getUnitScale(),
             this.contactEffects,
-            { targetChaser: this.getTargetChaser() }
+            { targetChaser: this.getTargetChaser(), playerName: this.currentPlayerName || this.runFallbackName || "RACER" }
         );
     }
 
@@ -415,7 +454,7 @@ export class SkylineClutchGraybox {
             this.syncUi();
             this.simulation.step(gameplayElapsed, this.logicalHeight);
             this.audio.updateMusic(this.state.stage);
-            this.audio.updateEngine?.(this.state.speed, this.state.streak, this.state.steering);
+            this.audio.updateEngine?.(this.state.speed, this.state.streak, this.state.steering, this.selectedVehicle);
             this.processEvents();
             this.syncCashOutUrgency();
             if (this.state.timeRemaining <= 0) {
@@ -511,6 +550,7 @@ export class SkylineClutchGraybox {
         this.clearResetConfirmation();
         this.refreshLeaderboard();
         this.renderCardPreview();
+        this.syncVehicleUi();
         this.syncUi();
         this.saveScore(true);
     }
@@ -687,13 +727,13 @@ export class SkylineClutchGraybox {
 
     private renderCardPreview(): void {
         const ctx = this.ui.cardPreview.getContext("2d");
-        if (ctx) renderClutchCard(ctx, this.getRunStats(), this.getActiveCardName());
+        if (ctx) renderClutchCard(ctx, this.getRunStats(), this.getActiveCardName(), this.selectedVehicle);
     }
 
     private downloadCard(): void {
         this.noteGameoverActivity();
         if (this.phase === "gameover") {
-            downloadClutchCard(this.getRunStats(), this.getActiveCardName(), this.canvas.ownerDocument);
+            downloadClutchCard(this.getRunStats(), this.getActiveCardName(), this.canvas.ownerDocument, this.selectedVehicle);
         }
     }
 
@@ -704,7 +744,7 @@ export class SkylineClutchGraybox {
         try {
             const documentRef = this.canvas.ownerDocument;
             const navigatorRef = (documentRef.defaultView?.navigator as ClutchCardShareNavigator | undefined) ?? navigator;
-            const result = await shareClutchCard(this.getRunStats(), this.getActiveCardName(), documentRef, navigatorRef);
+            const result = await shareClutchCard(this.getRunStats(), this.getActiveCardName(), documentRef, navigatorRef, this.selectedVehicle);
             if (this.phase !== "gameover") return;
             this.ui.shareStatus.textContent = result.status === "shared"
                 ? "COLLECTOR CARD SHARED"
@@ -799,6 +839,8 @@ export class SkylineClutchGraybox {
         this.ui.laneLeftBtn.addEventListener("click", () => this.moveLane(-1));
         this.ui.laneRightBtn.addEventListener("click", () => this.moveLane(1));
         this.ui.startBtn.addEventListener("click", () => this.startRun());
+        this.ui.vehicleCarBtn?.addEventListener("click", () => this.setVehicle("car"));
+        this.ui.vehicleBikeBtn?.addEventListener("click", () => this.setVehicle("bike"));
         this.ui.saveScoreBtn.addEventListener("click", () => this.saveScore(false));
         this.ui.playAgainBtn.addEventListener("click", () => this.playAgain());
         this.ui.newRacerBtn?.addEventListener("click", () => this.newRacer());

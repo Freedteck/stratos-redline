@@ -1,15 +1,18 @@
 import { HIGHWAY_STAGE_NAMES, type HighwayEntity, type HighwayState } from "./highway";
 import {
+    BIKE_HALF_WIDTH,
     CAR_FRONT_EXTENT,
     CAR_HALF_WIDTH,
     CAR_REAR_EXTENT,
     HIGHWAY_DEFAULT_HEIGHT,
     HIGHWAY_WIDTH,
+    VEHICLE_SPECS,
     getRoadTop,
     projectCar,
     projectEntity,
     roadWidthAt,
 } from "./highwayGeometry";
+import { getRacerAvatarPalette } from "./racerAvatar";
 
 const WIDTH = HIGHWAY_WIDTH;
 const HEIGHT = HIGHWAY_DEFAULT_HEIGHT;
@@ -22,6 +25,7 @@ const FONT_DATA = '"JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monosp
 export interface HighwayRenderOptions {
     demoMode?: boolean;
     targetChaser?: { rank: number; tag: string; score: number } | null;
+    playerName?: string;
 }
 
 function getStageAccent(stage: number): string {
@@ -117,7 +121,7 @@ export const HIGHWAY_CONTACT_EFFECT_LIFETIME_SEC = 0.58;
 function drawPolygon(
     ctx: CanvasRenderingContext2D,
     points: Array<[number, number]>,
-    fill: string,
+    fill: string | CanvasGradient,
     stroke?: string,
     lineWidth = 1
 ): void {
@@ -470,6 +474,81 @@ function drawCar(ctx: CanvasRenderingContext2D, state: HighwayState, height: num
     ctx.globalAlpha = 1;
 }
 
+function drawSuperbike(ctx: CanvasRenderingContext2D, state: HighwayState, height: number, playerName: string): void {
+    const projection = projectCar(state.carPosition, height, "bike");
+    const { x, y, size } = projection;
+    const streakGlow = Math.min(1, state.streak / 8);
+    const helmetPalette = getRacerAvatarPalette(playerName);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(state.steering * -VEHICLE_SPECS.bike.leanRadians);
+    ctx.scale(size, size);
+    ctx.shadowColor = streakGlow > 0 ? "#54d4ff" : "rgba(0, 174, 239, 0.38)";
+    ctx.shadowBlur = 10 + streakGlow * 26;
+
+    // Grounded rear slick tire & swingarm
+    drawPolygon(ctx, [
+        [-9, 10], [9, 10], [11, 30], [7, CAR_REAR_EXTENT], [-7, CAR_REAR_EXTENT], [-11, 30],
+    ], "#070d16", "#5a7186", 1.5);
+    drawPolygon(ctx, [[-4, 15], [4, 15], [5, 34], [-5, 34]], "#152332", "#7c94aa", 1);
+
+    // Sculpted cyber-aero front cowl & side fairings
+    drawPolygon(ctx, [
+        [-8, -CAR_FRONT_EXTENT], [-16, -34], [-22, -12], [-19, 12], [-11, 28], [11, 28], [19, 12], [22, -12], [16, -34], [8, -CAR_FRONT_EXTENT],
+    ], "#087eb0", "#d8f6ff", 1.8);
+    drawPolygon(ctx, [
+        [-11, -40], [0, -CAR_FRONT_EXTENT + 2], [11, -40], [16, -18], [12, 6], [-12, 6], [-16, -18],
+    ], "#00aeef", "#8be4ff", 1.3);
+
+    // Clip-on handlebars & aero winglet tips aligned to BIKE_HALF_WIDTH (34px)
+    drawPolygon(ctx, [[-17, -26], [-29, -22], [-BIKE_HALF_WIDTH, -17], [-28, -14], [-18, -18]], "#10283e", "#9ae9ff", 1.2);
+    drawPolygon(ctx, [[17, -26], [29, -22], [BIKE_HALF_WIDTH, -17], [28, -14], [18, -18]], "#10283e", "#9ae9ff", 1.2);
+
+    // Tinted aero windscreen
+    drawPolygon(ctx, [[-9, -42], [0, -47], [9, -42], [11, -30], [-11, -30]], "#0c2236", "#a4efff", 1.2);
+
+    // Tucked armored rider shoulders, spine aero hump & boots
+    drawPolygon(ctx, [
+        [-15, -14], [-18, 2], [-13, 17], [13, 17], [18, 2], [15, -14], [9, -20], [-9, -20],
+    ], "#111f30", "#6186a6", 1.3);
+    drawPolygon(ctx, [[-5, -11], [5, -11], [7, 11], [0, 18], [-7, 11]], "#00aeef", "#d8f6ff", 1);
+
+    // Rider helmet tinted to deterministic avatar palette
+    const helmetGrad = ctx.createLinearGradient(-11, -30, 11, -8);
+    helmetGrad.addColorStop(0, helmetPalette.highlight);
+    helmetGrad.addColorStop(1, helmetPalette.accent);
+    drawPolygon(ctx, [
+        [-8, -28], [0, -33], [8, -28], [11, -17], [8, -8], [0, -5], [-8, -8], [-11, -17],
+    ], helmetGrad, "#eefbff", 1.6);
+    drawPolygon(ctx, [[-7, -24], [0, -27], [7, -24], [6, -18], [-6, -18]], "#071321", helmetPalette.highlight, 1);
+
+    // Rear tail cowl & glowing twin-blade crimson LED taillight
+    drawPolygon(ctx, [[-11, 16], [11, 16], [8, 29], [-8, 29]], "#0e2236", "#76dcff", 1);
+    ctx.fillStyle = "#ff4a68";
+    ctx.shadowColor = "#ff2e4d";
+    ctx.shadowBlur = 12;
+    ctx.fillRect(-10, 23, 8, 3.5);
+    ctx.fillRect(2, 23, 8, 3.5);
+    ctx.shadowBlur = 0;
+
+    // Single central plasma boost thruster
+    ctx.fillStyle = "#dff8ff";
+    ctx.fillRect(-4, 30, 8, 4);
+    if (streakGlow > 0) {
+        const flameLength = 15 + streakGlow * 30;
+        ctx.globalAlpha = 0.44 + streakGlow * 0.5;
+        ctx.shadowColor = "#54d4ff";
+        ctx.shadowBlur = 16 + streakGlow * 20;
+        drawPolygon(ctx, [[-6, 34], [6, 34], [0, 34 + flameLength]], "#00aeef", "#b8f6ff", 1.2);
+        ctx.shadowBlur = 0;
+        ctx.globalAlpha *= 0.92;
+        drawPolygon(ctx, [[-3.5, 35], [3.5, 35], [0, 34 + flameLength * 0.68]], "#fff5cc");
+    }
+    ctx.restore();
+    ctx.globalAlpha = 1;
+}
+
 function drawContactEffects(ctx: CanvasRenderingContext2D, effects: HighwayContactEffect[]): void {
     effects.forEach((effect) => {
         const progress = Math.min(1, effect.age / HIGHWAY_CONTACT_EFFECT_LIFETIME_SEC);
@@ -717,7 +796,11 @@ export function renderHighway(
     drawRoad(ctx, state, nowSec, height, roadTop, unitScale);
     [...state.entities].sort((a, b) => a.depth - b.depth)
         .forEach((entity) => drawEntity(ctx, entity, height));
-    drawCar(ctx, state, height);
+    if (state.vehicle === "bike") {
+        drawSuperbike(ctx, state, height, options.playerName ?? "RACER");
+    } else {
+        drawCar(ctx, state, height);
+    }
     drawContactEffects(ctx, effects);
     if (state.bankingFlash > 0) {
         ctx.globalAlpha = Math.min(0.65, state.bankingFlash);

@@ -1,31 +1,31 @@
-# SKYLINE CLUTCH — Junie Project Guidelines
+# STRATOS REDLINE — Junie Project Guidelines
 
 ## Mission & Category Constraints
-`SKYLINE CLUTCH` is a zero-dependency 2.5D three-lane arcade highway booth game built for **Cloud9 × JetBrains: Sky's the Limit (Category 3: Event Mini Game)**.
+`STRATOS REDLINE` is a zero-dependency 2.5D three-lane arcade highway booth game built for **Cloud9 × JetBrains: Sky's the Limit (Category 3: Event Mini Game)**.
 
 Every change must preserve four non-negotiable booth constraints:
-1. **100% Offline Booth Reliability**: Zero external CDN imports, zero external audio/image URLs, and locally bundled `.woff2` fonts (`public/fonts/`). The game and `?board=1` live leaderboard monitor must run cleanly with Wi-Fi unplugged.
-2. **Original IP Only**: All vehicles, stadium backdrops, racer helmet avatars, Collector Cards, and Web Audio soundtracks are procedurally rendered/synthesized in code. Never introduce Riot Games IP or unlicensed third-party assets.
+1. **100% Offline Booth Reliability**: Zero external CDN imports, zero external audio/image URLs, locally bundled `.woff2` fonts (`public/fonts/`), local sponsor SVGs (`public/logos/`), and local CC0 `.ogg` audio (`public/audio/`). The game and `?board=1` live arena monitor must run cleanly with Wi-Fi unplugged.
+2. **Original IP Only**: All vehicles (`GT SUPERCAR` & `APEX SUPERBIKE`), stadium backdrops, racer helmet avatars, Collector Cards, and procedural SFX are rendered/synthesized in code alongside CC0 1.0 audio loops and official Cloud9 × JetBrains event lockups. Never introduce Riot Games IP or unlicensed third-party assets.
 3. **Instant Pick-Up-and-Play Kiosk Handoff**:
-   - State machine: `attract` -> `countdown` (`3..2..1..GO!`) -> `playing` (`75s` across 3 stages) -> `gameover` (`25s` idle auto-return to `attract`).
-   - `PLAY AGAIN` replays under the active driver's callsign; `NEW RACER` (and `Restart Run` outside active gameplay) returns to `attract` and allocates a fresh `RACER-##` callsign so the next visitor never inherits the previous player's name.
+   - State machine: `attract` (live 60fps AI autopilot + zero-friction `GT CAR` / `SUPERBIKE` toggle) -> `countdown` (F1 5-light gantry `3..2..1..GO!`) -> `playing` (`75s` across 3 stages) -> `gameover` (`25s` idle auto-return to `attract`).
+   - `RACE AGAIN [SPACE]` replays under the active driver's callsign; `NEW RACER` (and `Restart` outside active gameplay) returns to `attract` and allocates a fresh `RACER-##` callsign so the next visitor never inherits the previous player's name.
    - Keyboard shortcuts (`Space`, `Shift`, `E`, `A`, `D`, Arrow keys) must remain completely isolated whenever focus is inside an `<input>` or `<button>`.
 4. **Fair Perspective Hitboxes & Winnable Waves**:
-   - `src/highwayGeometry.ts` is the single source of truth for perspective projection (`projectCar`, `projectEntity`). `src/highway.ts` swept binary-search collision and `src/highwayRenderer.ts` visuals must stay 1:1 aligned across both 16:9 desktop (`960×540`) and tall mobile portrait canvases.
-   - Every highway wave in `spawnWave()` must leave at least one hazard-free lane so runs are never decided by an unavoidable wall.
+   - `src/highwayGeometry.ts` is the single source of truth for perspective projection (`projectCar`, `projectEntity`, `VEHICLE_SPECS`). `src/highway.ts` swept binary-search collision and `src/highwayRenderer.ts` visuals must stay 1:1 aligned for both `GT SUPERCAR` (`halfWidth = 49px`) and `APEX SUPERBIKE` (`halfWidth = 34px`) across desktop (`960×540`) and mobile canvases.
+   - Every highway wave in `spawnWave()` must leave at least one hazard-free lane and enforce consecutive safe-lane fairness (`0 <-> 2` jump guard) so runs are never decided by an unavoidable wall.
 
 ## Module Map
 - `src/config.ts` — Core round duration (`75s`) and speed ceiling (`320` -> `950`).
-- `src/highwayGeometry.ts` — Shared 2.5D perspective road projection and front-bumper-to-chassis bounds.
-- `src/highway.ts` — Deterministic `1/60s` fixed-step simulation, 3-stage multi-lane wave formations, Near-Miss (`CLOSE +points`) graze detection, Drain (`-40%`) & Wipeout (`0`) resolution, and manual Cash-Out banking.
-- `src/highwayRenderer.ts` — Canvas stadium skyline, perspective 3-lane asphalt, sculpted rear-3/4 sports car, twin streak boost flames, contact bursts, HUD strip, stage callouts, and final-8s Finish-Line Cash-Out alarm.
-- `src/audio.ts` & `src/audioToggle.ts` — Dual-bus procedural Web Audio API synthesizer (atmospheric menu loop + stage-ramping driving bass/arp + SFX) routed through a shared `DynamicsCompressorNode`.
-- `src/leaderboard.ts` & `src/boothMonitor.ts` — `localStorage` Top 8 (`skyline_clutch_leaderboard_v1`) + live daily feed (`skyline_clutch_daily_runs_v1`) powering real-time `?board=1` dual-monitor booth displays via `storage` events and `1s` polling.
-- `src/racerAvatar.ts`, `src/archetype.ts`, `src/clutchCard.ts` — Deterministic SVG/Canvas cyber-racer helmets, run archetypes, and `800×420` rarity-tiered Collector Card PNG export + `navigator.share` social sharing.
-- `src/highwayGame.ts` & `src/main.ts` — Booth state machine, pointer/touch/keyboard input routing, and DOM controller.
+- `src/highwayGeometry.ts` — Shared 2.5D perspective road projection, `VEHICLE_SPECS` (`GT SUPERCAR` vs. `APEX SUPERBIKE`), and front-bumper-to-chassis bounds.
+- `src/highway.ts` — Deterministic `1/60s` fixed-step simulation, attract AI autopilot, 3-stage multi-lane wave formations, vehicle-tuned steering/EMP drain (`-35%` car / `-50%` bike)/Near-Miss (`+25%` bike bonus), Wipeout (`0`), and manual `BANK TO VAULT` cash-out.
+- `src/highwayRenderer.ts` — Canvas stadium skyline, alternating rumble curbs, overhead light gantries, sculpted rear-3/4 `GT SUPERCAR` & leaning `APEX SUPERBIKE` (with avatar-tinted rider helmet), skewed motorsport cockpit HUD (`KM/H`, RPM/Boost arc, Gear, Target Chaser), stage callouts, and final-8s Finish-Line alarm.
+- `src/audio.ts` & `src/audioToggle.ts` — Hybrid CC0 `.ogg` (`bgm-menu`, `bgm-race`, vehicle-pitched `engine-loop`, countdown/launch) + low-pass filtered Web Audio road SFX routed through a shared `DynamicsCompressorNode` (`6:1` ratio), with `"CLICK FOR SOUND"` unlock indicator.
+- `src/leaderboard.ts` & `src/boothMonitor.ts` — `localStorage` persisted Top 12 (`skyline_clutch_leaderboard_v1`; in-game screens display Top 8, `?board=1` displays Top-3 podium + `#4–#12` challengers) + live daily feed (`skyline_clutch_daily_runs_v1`) synced offline via `storage` events and `1s` polling.
+- `src/racerAvatar.ts`, `src/archetype.ts`, `src/clutchCard.ts` — Deterministic SVG/Canvas cyber-racer helmets, run archetypes, and `800×420` rarity-tiered Collector Card PNG export (`stratos-redline-card.png`) with vehicle class badge/watermark, local sponsor logos, and `navigator.share` social sharing.
+- `src/highwayGame.ts`, `src/main.ts`, `src/cabinet.css`, `index.html` — Booth state machine, live attract autopilot, pointer/touch/keyboard input routing, and desktop-first arcade cabinet UI.
 
 ## Verification Commands
 Always run all three checks before concluding any code change:
-- `npm test` — Runs the Node `--experimental-strip-types` automated test suite across simulation, hitboxes, near-misses, audio routing, leaderboard/monitor sync, avatars, Collector Card export, and kiosk state transitions.
+- `npm test` — Runs the Node `--experimental-strip-types` automated test suite across simulation, vehicle hitboxes, near-misses, audio routing, leaderboard/Top-12 monitor sync, avatars, Collector Card export, and kiosk state transitions.
 - `npm run typecheck` — Strict TypeScript verification (`tsc --noEmit`).
 - `npm run build` — Production Vite bundle verification into `dist/`.

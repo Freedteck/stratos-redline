@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { GrayboxAudio } = await import("../src/audio.ts");
+const { AUDIO_ASSET_PATHS, GrayboxAudio } = await import("../src/audio.ts");
 
 class FakeAudioContext {
     currentTime = 0;
@@ -258,14 +258,23 @@ test("caps engine playbackRate to 0.90-1.45, throttles rapid SFX, and reports un
 
         audio.buffers.set("engineLoop", { duration: 2, numberOfChannels: 1, length: 100, sampleRate: 44100 });
         audio.startMusic(3);
-        audio.updateEngine(1200, 20, 1);
+        audio.updateEngine(1200, 20, 1, "car");
         assert.equal(bufferSources.length, 1);
         assert.ok(bufferSources[0].playbackRate.value >= 0.9 && bufferSources[0].playbackRate.value <= 1.45);
         assert.ok(filters[0].frequency.value <= 1200);
 
-        audio.buffers.set("pickup", { duration: 1.5, numberOfChannels: 1, length: 100, sampleRate: 44100 });
-        audio.buffers.set("drain", { duration: 3.5, numberOfChannels: 1, length: 100, sampleRate: 44100 });
-        audio.buffers.set("wipeout", { duration: 0.78, numberOfChannels: 1, length: 100, sampleRate: 44100 });
+        audio.updateEngine(1200, 20, 1, "bike");
+        assert.ok(bufferSources[0].playbackRate.value >= 1.02 && bufferSources[0].playbackRate.value <= 1.52);
+        assert.ok(filters[0].frequency.value <= 1350);
+
+        assert.deepEqual(Object.keys(AUDIO_ASSET_PATHS).sort(), [
+            "bgmMenu",
+            "bgmRace",
+            "countdown",
+            "engineLoop",
+            "launch",
+        ]);
+
         const bufferCountBeforeSfx = bufferSources.length;
         const beforeRapidHits = context.oscillators.length;
         audio.playHit(2);

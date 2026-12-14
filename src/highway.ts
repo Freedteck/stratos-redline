@@ -1,5 +1,5 @@
 import { GAME_CONFIG } from "./config";
-import { boundsOverlap, CAR_DEPTH, projectCar, projectEntity } from "./highwayGeometry";
+import { boundsOverlap, CAR_DEPTH, projectCar, projectEntity, VEHICLE_SPECS, type VehicleType } from "./highwayGeometry";
 
 export type HighwayEntityType = "core" | "drain" | "wipeout";
 export type HighwayStage = 1 | 2 | 3;
@@ -39,6 +39,7 @@ export interface HighwayState {
     lane: number;
     carPosition: number;
     steering: number;
+    vehicle: VehicleType;
     speed: number;
     stage: HighwayStage;
     roadOffset: number;
@@ -108,6 +109,7 @@ export class HighwaySimulation {
     private spawnElapsed = 0;
     private nextEntityId = 1;
     private lastSafeLane: number | null = null;
+    private vehicle: VehicleType = "car";
     private readonly events: HighwayEvent[] = [];
     private readonly random: () => number;
 
@@ -130,6 +132,7 @@ export class HighwaySimulation {
             lane: 1,
             carPosition: 1,
             steering: 0,
+            vehicle: this.vehicle,
             speed: STAGE_SPEEDS[1],
             stage: 1,
             roadOffset: 0,
@@ -148,6 +151,11 @@ export class HighwaySimulation {
         this.nextEntityId = 1;
         this.lastSafeLane = null;
         this.events.length = 0;
+    }
+
+    public setVehicle(vehicle: VehicleType): void {
+        this.vehicle = vehicle;
+        this.state.vehicle = vehicle;
     }
 
     public setLane(lane: number): void {
@@ -206,9 +214,10 @@ export class HighwaySimulation {
         this.state.roadOffset = (this.state.roadOffset + this.state.speed * dt) % 1200;
         this.state.transitionRemaining = Math.max(0, this.state.transitionRemaining - dt);
         this.state.bankingFlash = Math.max(0, this.state.bankingFlash - dt);
+        const spec = VEHICLE_SPECS[this.state.vehicle];
         const previousCarPosition = this.state.carPosition;
         const difference = this.state.lane - this.state.carPosition;
-        this.state.carPosition += difference * Math.min(1, dt * 8.5);
+        this.state.carPosition += difference * Math.min(1, dt * spec.steerRate);
         this.state.steering = Math.max(-1, Math.min(1, difference * 3.2));
         const nextCarPosition = this.state.carPosition;
 
@@ -228,7 +237,7 @@ export class HighwaySimulation {
                 entity.depth = 1.03;
             } else {
                 const entityBounds = projectEntity(entity.type, entity.lane, entity.depth, height);
-                const carBounds = projectCar(this.state.carPosition, height);
+                const carBounds = projectCar(this.state.carPosition, height, this.state.vehicle);
                 if (
                     entity.type !== "core" &&
                     entityBounds.bottom >= carBounds.top &&
@@ -244,7 +253,7 @@ export class HighwaySimulation {
                     entityBounds.y >= carBounds.y + 6
                 ) {
                     entity.nearMissAwarded = true;
-                    const points = NEAR_MISS_BASE_POINTS * this.getMultiplier(this.state.streak);
+                    const points = Math.round(NEAR_MISS_BASE_POINTS * this.getMultiplier(this.state.streak) * spec.nearMissMultiplier);
                     this.state.pendingPoints += points;
                     this.state.nearMisses += 1;
                     this.events.push({
@@ -283,7 +292,7 @@ export class HighwaySimulation {
             const carPosition = previousCarPosition + (nextCarPosition - previousCarPosition) * progress;
             return boundsOverlap(
                 projectEntity(entity.type, entity.lane, depth, height),
-                projectCar(carPosition, height)
+                projectCar(carPosition, height, this.state.vehicle)
             );
         };
 
@@ -311,7 +320,7 @@ export class HighwaySimulation {
         const depth = previousDepth + (nextDepth - previousDepth) * contactAt;
         const carPosition = previousCarPosition + (nextCarPosition - previousCarPosition) * contactAt;
         const entityBounds = projectEntity(entity.type, entity.lane, depth, height);
-        const carBounds = projectCar(carPosition, height);
+        const carBounds = projectCar(carPosition, height, this.state.vehicle);
         const left = Math.max(entityBounds.left, carBounds.left);
         const right = Math.min(entityBounds.right, carBounds.right);
         const top = Math.max(entityBounds.top, carBounds.top);
@@ -454,8 +463,9 @@ export class HighwaySimulation {
 
         this.state.chokes += 1;
         if (entity.type === "drain") {
+            const spec = VEHICLE_SPECS[this.state.vehicle];
             const previousPoints = this.state.pendingPoints;
-            this.state.pendingPoints = Math.round(this.state.pendingPoints * 0.6);
+            this.state.pendingPoints = Math.round(this.state.pendingPoints * spec.drainRetention);
             this.state.streak = Math.max(0, this.state.streak - 2);
             this.state.shake = Math.max(this.state.shake, 5);
             this.events.push({ type: "drain", lane: entity.lane, lostPoints: previousPoints - this.state.pendingPoints, contact });

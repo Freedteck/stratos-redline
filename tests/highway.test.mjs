@@ -13,6 +13,7 @@ registerHooks({
 
 const { GAME_CONFIG } = await import("../src/config.ts");
 const { HighwaySimulation } = await import("../src/highway.ts");
+const { projectCar, VEHICLE_SPECS } = await import("../src/highwayGeometry.ts");
 
 function addEntity(game, type, lane = 1, depth = 0.59) {
     game.state.entities.push({ id: 1000 + game.state.entities.length, type, lane, depth, value: 100 });
@@ -95,7 +96,7 @@ test("all entity types collide on their perspective bounds and only once", () =>
         assert.equal(events.length, 1, `${type} should emit one contact event`);
         assert.equal(events[0].type, type === "core" ? "pickup" : type);
         assert.ok(events[0].contact.y < 172 + 0.6 * (540 - 172));
-        if (type === "drain") assert.equal(events[0].lostPoints, 200);
+        if (type === "drain") assert.equal(events[0].lostPoints, 175);
         if (type === "wipeout") assert.equal(events[0].lostPoints, 500);
     }
 });
@@ -120,20 +121,20 @@ test("scales the same front-to-body collision window to tall mobile canvases", (
     assert.ok(event.contact.y < 172 / 540 * 1115 + 0.6 * (1115 - 172 / 540 * 1115));
 });
 
-test("drain hazards cut the stack by forty percent and step down the streak", () => {
+test("drain hazards cut the GT Supercar stack by thirty-five percent and step down the streak", () => {
     const game = new HighwaySimulation();
     game.state.pendingPoints = 101;
     game.state.streak = 4;
     addEntity(game, "drain");
     game.step(0.05);
 
-    assert.equal(game.state.pendingPoints, 61);
+    assert.equal(game.state.pendingPoints, 66);
     assert.equal(game.state.streak, 2);
     assert.equal(game.state.chokes, 1);
     assert.equal(game.state.shake, 5);
     const [event] = game.drainEvents();
     assert.equal(event.type, "drain");
-    assert.equal(event.lostPoints, 40);
+    assert.equal(event.lostPoints, 35);
 });
 
 test("wipeouts clear the risk stack and streak while cash out banks and resets multiplier", () => {
@@ -243,4 +244,64 @@ test("stage 3 enforces relaxed 1.0s spacing and prevents consecutive 0-to-2 safe
         }
         previousSafeLane = safeLane;
     }
+});
+
+test("GT Supercar vs. Apex Superbike enforce aligned hitboxes, EMP drain modifiers, steering speed, and near-miss scaling", () => {
+    const carBounds = projectCar(1, 540, "car");
+    const bikeBounds = projectCar(1, 540, "bike");
+    assert.equal((carBounds.right - carBounds.left) / 2, VEHICLE_SPECS.car.halfWidth);
+    assert.equal((bikeBounds.right - bikeBounds.left) / 2, VEHICLE_SPECS.bike.halfWidth);
+    assert.equal(VEHICLE_SPECS.car.halfWidth, 49);
+    assert.equal(VEHICLE_SPECS.bike.halfWidth, 34);
+
+    // Edge-case lateral graze: car (49px half-width) clips an offset lane-0 hazard, while bike (34px) clears it cleanly
+    const carEdge = new HighwaySimulation();
+    carEdge.state.carPosition = 0.34;
+    carEdge.state.lane = 0.34;
+    carEdge.state.pendingPoints = 200;
+    addEntity(carEdge, "wipeout", 0, 0.59);
+    carEdge.step(0.05);
+    assert.equal(carEdge.state.chokes, 1, "GT Supercar 49px halfWidth should contact edge hazard");
+
+    const bikeEdge = new HighwaySimulation();
+    bikeEdge.setVehicle("bike");
+    bikeEdge.state.carPosition = 0.34;
+    bikeEdge.state.lane = 0.34;
+    bikeEdge.state.pendingPoints = 200;
+    addEntity(bikeEdge, "wipeout", 0, 0.59);
+    bikeEdge.step(0.05);
+    assert.equal(bikeEdge.state.chokes, 0, "Apex Superbike 34px halfWidth should clear the exact same edge hazard");
+
+    // EMP Strip drain modifier: Car -35% vs. Bike -50%
+    const carDrain = new HighwaySimulation();
+    carDrain.state.pendingPoints = 400;
+    addEntity(carDrain, "drain", 1, 0.59);
+    carDrain.step(0.05);
+    assert.equal(carDrain.state.pendingPoints, 260);
+
+    const bikeDrain = new HighwaySimulation();
+    bikeDrain.setVehicle("bike");
+    bikeDrain.state.pendingPoints = 400;
+    addEntity(bikeDrain, "drain", 1, 0.59);
+    bikeDrain.step(0.05);
+    assert.equal(bikeDrain.state.pendingPoints, 200);
+
+    // Near-Miss bonus scaling: Car 1.0x (120) vs. Bike 1.25x (150) at 3x streak multiplier
+    const bikeGraze = new HighwaySimulation();
+    bikeGraze.setVehicle("bike");
+    bikeGraze.state.streak = 4; // 3x multiplier
+    addEntity(bikeGraze, "wipeout", 0, 0.56);
+    bikeGraze.step(0.45);
+    assert.equal(bikeGraze.state.nearMisses, 1);
+    assert.equal(bikeGraze.state.pendingPoints, 150);
+
+    // Snappier steering on Superbike (16.5) vs. Supercar (12.5)
+    const carSteer = new HighwaySimulation();
+    const bikeSteer = new HighwaySimulation();
+    bikeSteer.setVehicle("bike");
+    carSteer.setLane(0);
+    bikeSteer.setLane(0);
+    carSteer.step(0.05);
+    bikeSteer.step(0.05);
+    assert.ok(bikeSteer.state.carPosition < carSteer.state.carPosition, "Superbike should steer faster toward target lane");
 });

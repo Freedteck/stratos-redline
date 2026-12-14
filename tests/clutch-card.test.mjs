@@ -141,6 +141,11 @@ test("renders requested card content and defines zero-attempt accuracy as zero",
     calls.length = 0;
     renderClutchCard(ctx, baseStats);
     assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === "0%"));
+    assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === "GT SUPERCAR"));
+
+    calls.length = 0;
+    renderClutchCard(ctx, baseStats, "MOTO", "bike");
+    assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === "APEX SUPERBIKE"));
 });
 
 test("downloads an 800x420 PNG with a sanitized tag and removes the temporary link", () => {

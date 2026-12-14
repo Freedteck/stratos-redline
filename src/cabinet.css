@@ -486,10 +486,84 @@ a:focus-visible {
     display: flex;
     flex-wrap: wrap;
     align-items: stretch;
-    gap: 1.0cqw;
-    margin-top: 0.4cqw;
+    gap: 0.85cqw 1.0cqw;
+    margin-top: 0.35cqw;
     width: 100%;
     max-width: 34cqw;
+}
+
+.vehicle-toggle {
+    flex: 1 0 100%;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.7cqw;
+}
+
+.vehicle-option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.12cqw;
+    padding: 0.5cqw 0.9cqw;
+    background: rgba(7, 19, 34, 0.84);
+    border: 1px solid rgba(130, 172, 206, 0.32);
+    border-left: 3px solid rgba(130, 172, 206, 0.45);
+    border-radius: 2px;
+    color: #c5ddf0;
+    text-align: left;
+    transform: skewX(-10deg);
+    transition: border-color 140ms ease, background 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.vehicle-option > span {
+    transform: skewX(10deg);
+}
+
+.vehicle-option:hover {
+    border-color: rgba(84, 212, 255, 0.72);
+    background: rgba(11, 29, 50, 0.92);
+}
+
+.vehicle-option.is-active {
+    background: linear-gradient(135deg, rgba(0, 174, 239, 0.28) 0%, rgba(7, 23, 42, 0.94) 100%);
+    border-color: rgba(84, 212, 255, 0.95);
+    border-left: 4px solid var(--c9-glow);
+    box-shadow: 0 0 1.4cqw rgba(0, 174, 239, 0.34);
+    color: #ffffff;
+}
+
+.vehicle-name {
+    font-family: var(--font-display);
+    font-size: clamp(11px, 1.15cqw, 16px);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+}
+
+.vehicle-spec {
+    color: #8fb8d6;
+    font-family: var(--font-data);
+    font-size: clamp(8px, 0.68cqw, 10px);
+    font-weight: 700;
+    letter-spacing: 0.08em;
+}
+
+.vehicle-option.is-active .vehicle-spec {
+    color: #bceeff;
+}
+
+.result-vehicle-badge {
+    display: inline-block;
+    margin-bottom: 0.2cqw;
+    padding: 0.16cqw 0.55cqw;
+    background: rgba(0, 174, 239, 0.18);
+    border-left: 3px solid var(--c9-glow);
+    color: #c7f2ff;
+    font-family: var(--font-data);
+    font-size: clamp(9px, 0.76cqw, 11px);
+    font-weight: 800;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
 }
 
 .driver-plate {
