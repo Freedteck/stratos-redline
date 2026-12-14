@@ -1,0 +1,45 @@
+# AI-Powered Workflow Story: Building SKYLINE CLUTCH with IntelliJ IDEA & Junie
+
+> **Submission Case Study — Bonus Award: Best AI-Powered Workflow Story**  
+> **IDE & Agent Stack**: JetBrains **IntelliJ IDEA** + **Junie** Autonomous Coding Agent + Node.js Native Type-Stripping Test Runner + Headless Chrome DevTools Inspection
+
+---
+
+## 1. Starting From Gameplay Feel, Not Scaffolding
+
+Live esports booth games succeed or fail in the first ten seconds: players walking past a Cloud9 × JetBrains booth need an immediately readable mechanic that makes friends standing behind them shout *"Bank it now!"*
+
+Instead of starting with heavy 3D libraries or UI frameworks, we used **Junie** inside **IntelliJ IDEA** to prototype the core **greed-vs-cash-out loop** as a minimal 1D graybox first (`GAME_CONFIG` + fair overlap forgiveness + round telemetry). Once the risk-reward math felt tense—stacking unbanked points up to an `8x` streak multiplier while knowing a single mistake wipes the stack—we directed Junie to pivot the entire presentation into a **zero-dependency 2.5D three-lane perspective highway racer** (`src/highway.ts`, `src/highwayGeometry.ts`, `src/highwayRenderer.ts`).
+
+---
+
+## 2. Human-in-the-Loop Creative Pushback (Where Human Judgment Led the Agent)
+
+Treating Junie as an engineering partner rather than a one-shot prompt generator meant pushing back aggressively whenever an iteration looked like "AI dashboard UI" instead of an arcade racing cabinet:
+
+1. **Killing "Dashboard Boxes" for Broadcast Racing Craft**  
+   Early UI passes wrapped every HUD stat, leaderboard list, and stage banner in dark rectangular cards. Through iterative visual critiques, we stripped out boxy container borders, switched to locally bundled italic motorsport display typography (`Barlow Condensed` + `JetBrains Mono`), added an animated stadium highway attract scene, and built sweeping borderless stage callouts.
+2. **Fixing Rear-Edge Hitbox Lag With Shared Perspective Math**  
+   In an early 2.5D highway build, pickups and hazards triggered near the car's rear axle because collision checks compared center depth scalars rather than rendered screen geometry. We tasked Junie with extracting a shared projection module (`src/highwayGeometry.ts`) and implementing **16-sample + 12-step binary-searched swept bounding-box detection** from the car's front nose (`-50px`) across smooth lane transitions—verified across both `960×540` desktop stages and tall mobile viewports.
+3. **Dual-Bus Procedural Web Audio With Dynamics Compression**  
+   External MP3s risk YouTube Content ID strikes and slow booth loads. Junie synthesized two distinct Web Audio sequencers in `src/audio.ts`—an atmospheric synth-pad loop for `attract`/`gameover` and a stage-accelerating (`94 -> 112 -> 132 BPM`) bass/arpeggio engine for active runs—routed through a shared `DynamicsCompressorNode` (`-12 dB` threshold, `16:1` ratio) so overlapping pickup chimes, near-miss whooshes, and final-stretch alarms never clip.
+
+---
+
+## 3. Adversarial Booth Self-Audit Before Shipping
+
+Rather than stopping once the happy path worked, we prompted Junie in **read-only audit mode** to Tear Down our own repo against real convention-floor conditions (no venue Wi-Fi, back-to-back strangers walking up mid-countdown, OS font differences, and first-time player psychology).
+
+That adversarial audit caught four subtle booth-killers before a single judge touched the build:
+- **Seeded Pace-Setter Lockout on `?board=1`**: Pre-seeded all-time scores previously prevented lower first-try human runs from appearing under *"Today's Fastest Driver"* on the overhead monitor. We split persistence into `skyline_clutch_leaderboard_v1` (Top 8) + `skyline_clutch_daily_runs_v1` (live session feed) so **every real human run updates `?board=1` immediately**.
+- **Visitor Identity Bleed**: If Player A walked away during the `25s` gameover summary and Player B hit replay, Player B inherited Player A's callsign. Adding a dedicated `NEW RACER` handoff button and resetting `Restart Run` outside active play guarantees clean `RACER-##` rotation.
+- **Late-Stage Wave Density & Near-Miss Juice**: Stages 2 and 3 originally spawned single-lane entities. Refactoring `spawnWave()` into guaranteed-winnable 2-hazard roadblocks with threaded Energy Core gaps—paired with a **`CLOSE +points` Near-Miss graze bonus**—transformed late-game weaving.
+- **Checkered-Flag Clarity**: Losing unbanked points at `0.0s` surprised first-time drivers, so we added an unmistakable final-`8s` visual/audio **`CASH OUT NOW!`** alarm and pulsing urgent button state.
+
+---
+
+## 4. Deterministic Test & Browser Verification Loop
+
+Every iteration with Junie closed with fast, deterministic verification:
+- **Zero-Transpile TypeScript Unit & Integration Tests (`npm test`)**: Using Node's `--experimental-strip-types` runner and module resolution hooks across 8 test suites (`tests/*.test.mjs`), Junie validated swept collision timing, multi-lane wave navigability, Web Audio compressor graphs, `navigator.share` cancellation/clipboard fallbacks, deterministic SVG/Canvas helmet avatars, and `?board=1` real-time storage sync in under 1 second.
+- **Headless Viewport & Layout Audits**: Using Chrome DevTools CLI automation at desktop (`1440×900`) and mobile portrait (`375×812`) resolutions, we verified zero horizontal overflow, aligned CSS Grid leaderboard columns, 44px+ touch targets, and `prefers-reduced-motion` compliance.
