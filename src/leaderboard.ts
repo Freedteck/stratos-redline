@@ -1,0 +1,226 @@
+export interface LeaderboardEntry {
+    id: string;
+    tag: string;
+    score: number;
+    maxStreak: number;
+    createdAt: number;
+}
+
+export const LEADERBOARD_STORAGE_KEY = "skyline_clutch_leaderboard_v1";
+export const DAILY_RUNS_STORAGE_KEY = "skyline_clutch_daily_runs_v1";
+export const RACER_COUNTER_STORAGE_KEY = "skyline_clutch_racer_counter_v1";
+const MAX_ENTRIES = 8;
+const MAX_DAILY_RUNS = 24;
+const DAY_MS = 24 * 60 * 60 * 1000;
+let callsignCounter = 0;
+
+export function sanitizeRacerName(name: string | undefined): string {
+    return (name ?? "").toUpperCase().replace(/[^A-Z0-9_-]/g, "").slice(0, 12);
+}
+
+function createSeedEntries(now = Date.now()): LeaderboardEntry[] {
+    const seeds = [
+        ["N0VA", 2480, 12],
+        ["GRIDLOCK", 1890, 10],
+        ["RUSH-C9", 1440, 8],
+        ["SL1CK", 1060, 7],
+        ["DR1FT", 760, 6],
+        ["BOOST", 480, 5],
+        ["VANTA", 240, 3],
+        ["ZENITH", 80, 2],
+    ] as const;
+    return seeds.map(([tag, score, maxStreak], index) => ({
+        id: `seed-${tag.toLowerCase()}`,
+        tag,
+        score,
+        maxStreak,
+        createdAt: now - (index + 2) * DAY_MS,
+    }));
+}
+
+function sortEntries(entries: LeaderboardEntry[], limit = MAX_ENTRIES): LeaderboardEntry[] {
+    return entries.sort((a, b) =>
+        b.score - a.score ||
+        b.maxStreak - a.maxStreak ||
+        a.createdAt - b.createdAt ||
+        a.id.localeCompare(b.id)
+    ).slice(0, limit);
+}
+
+function parseEntries(raw: string | null, limit: number): LeaderboardEntry[] {
+    if (!raw) {
+        return [];
+    }
+    try {
+        const parsed: unknown = JSON.parse(raw);
+        if (!Array.isArray(parsed)) {
+            return [];
+        }
+        const validEntries = parsed.filter((item): item is LeaderboardEntry =>
+            typeof item === "object" && item !== null &&
+            typeof item.id === "string" && item.id.length > 0 &&
+            typeof item.tag === "string" &&
+            typeof item.score === "number" && Number.isFinite(item.score) &&
+            typeof item.maxStreak === "number" && Number.isFinite(item.maxStreak) &&
+            typeof item.createdAt === "number" && Number.isFinite(item.createdAt)
+        ).map((entry) => ({
+            id: entry.id,
+            tag: sanitizeRacerName(entry.tag),
+            score: Math.max(0, Math.floor(entry.score)),
+            maxStreak: Math.max(0, Math.floor(entry.maxStreak)),
+            createdAt: entry.createdAt,
+        })).filter((entry) => entry.tag.length > 0);
+
+        return sortEntries(validEntries, limit);
+    } catch {
+        return [];
+    }
+}
+
+function getStorage(): Storage | null {
+    try {
+        return globalThis.localStorage ?? null;
+    } catch {
+        return null;
+    }
+}
+
+function makeId(): string {
+    if (typeof globalThis.crypto?.randomUUID === "function") {
+        return globalThis.crypto.randomUUID();
+    }
+    return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+}
+
+export function getLeaderboard(): LeaderboardEntry[] {
+    const storage = getStorage();
+    if (!storage) {
+        return createSeedEntries();
+    }
+
+    try {
+        const stored = storage.getItem(LEADERBOARD_STORAGE_KEY);
+        if (stored === null) {
+            const seeded = createSeedEntries();
+            try {
+                storage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(seeded));
+            } catch {
+                // Keep the starter board visible even when persistence is unavailable.
+            }
+            return seeded;
+        }
+        return parseEntries(stored, MAX_ENTRIES);
+    } catch {
+        return [];
+    }
+}
+
+export function getDailyRuns(now = new Date()): LeaderboardEntry[] {
+    const storage = getStorage();
+    if (!storage) {
+        return [];
+    }
+    try {
+        const todayKey = now.toDateString();
+        return parseEntries(storage.getItem(DAILY_RUNS_STORAGE_KEY), MAX_DAILY_RUNS)
+            .filter((entry) => new Date(entry.createdAt).toDateString() === todayKey);
+    } catch {
+        return [];
+    }
+}
+
+export function recordScore(
+    score: number,
+    maxStreak: number,
+    tag?: string
+): LeaderboardEntry {
+    const playerName = sanitizeRacerName(tag) || allocateBoothCallsign();
+    const nowMs = Date.now();
+    const entry: LeaderboardEntry = {
+        id: makeId(),
+        tag: playerName,
+        score: Number.isFinite(score) ? Math.max(0, Math.floor(score)) : 0,
+        maxStreak: Number.isFinite(maxStreak) ? Math.max(0, Math.floor(maxStreak)) : 0,
+        createdAt: nowMs,
+    };
+    const board = sortEntries([...getLeaderboard(), entry], MAX_ENTRIES);
+    const storage = getStorage();
+    if (!storage) {
+        throw new Error("Local storage is unavailable.");
+    }
+    storage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(board));
+    const dailyRuns = sortEntries([...getDailyRuns(new Date(nowMs)), entry], MAX_DAILY_RUNS);
+    storage.setItem(DAILY_RUNS_STORAGE_KEY, JSON.stringify(dailyRuns));
+    return entry;
+}
+
+export function updateScoreTag(id: string, name: string): LeaderboardEntry | null {
+    const playerName = sanitizeRacerName(name);
+    if (!playerName) {
+        return null;
+    }
+
+    const storage = getStorage();
+    if (!storage) {
+        throw new Error("Local storage is unavailable.");
+    }
+
+    const entries = getLeaderboard();
+    const boardEntry = entries.find((item) => item.id === id);
+    if (boardEntry) {
+        boardEntry.tag = playerName;
+        storage.setItem(LEADERBOARD_STORAGE_KEY, JSON.stringify(sortEntries(entries, MAX_ENTRIES)));
+    }
+
+    const dailyRuns = getDailyRuns();
+    const dailyEntry = dailyRuns.find((item) => item.id === id);
+    if (dailyEntry) {
+        dailyEntry.tag = playerName;
+        storage.setItem(DAILY_RUNS_STORAGE_KEY, JSON.stringify(sortEntries(dailyRuns, MAX_DAILY_RUNS)));
+    }
+
+    return boardEntry ?? dailyEntry ?? null;
+}
+
+export function allocateBoothCallsign(): string {
+    const storage = getStorage();
+    const entries = [...getLeaderboard(), ...getDailyRuns()];
+    let storedCounter = 0;
+    try {
+        const stored = storage?.getItem(RACER_COUNTER_STORAGE_KEY);
+        storedCounter = stored ? Math.max(0, Number.parseInt(stored, 10) || 0) : 0;
+    } catch {
+        storedCounter = 0;
+    }
+
+    const highestOnBoard = entries.reduce((highest, entry) => {
+        const match = /^RACER-(\d+)$/i.exec(entry.tag);
+        return match ? Math.max(highest, Number.parseInt(match[1], 10)) : highest;
+    }, 0);
+    const usedNames = new Set(entries.map((entry) => sanitizeRacerName(entry.tag)));
+    callsignCounter = Math.max(callsignCounter, storedCounter, highestOnBoard);
+
+    let callsign: string;
+    do {
+        callsignCounter += 1;
+        callsign = `RACER-${String(callsignCounter).padStart(2, "0")}`;
+    } while (usedNames.has(callsign));
+
+    try {
+        storage?.setItem(RACER_COUNTER_STORAGE_KEY, String(callsignCounter));
+    } catch {
+        // The in-memory counter still prevents duplicates for this page session.
+    }
+    return callsign;
+}
+
+export function clearLeaderboard(): void {
+    const storage = getStorage();
+    if (!storage) {
+        throw new Error("Local storage is unavailable.");
+    }
+    storage.setItem(LEADERBOARD_STORAGE_KEY, "[]");
+    storage.setItem(DAILY_RUNS_STORAGE_KEY, "[]");
+    callsignCounter = 0;
+    storage.setItem(RACER_COUNTER_STORAGE_KEY, "0");
+}

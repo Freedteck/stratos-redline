@@ -1,0 +1,67 @@
+import { GrayboxAudio } from "./audio";
+import { syncAudioToggle } from "./audioToggle";
+import { mountBoothMonitor } from "./boothMonitor";
+import { SkylineClutchGraybox } from "./highwayGame";
+
+if (new URLSearchParams(window.location.search).get("board") === "1") {
+    document.body.dataset.view = "board";
+    document.title = "BOOTH LIVE LEADERBOARD · SKYLINE CLUTCH";
+    mountBoothMonitor();
+} else {
+    const canvas = document.getElementById("gameCanvas") as HTMLCanvasElement;
+    const cashOutBtn = document.getElementById("cashOutBtn") as HTMLButtonElement;
+    const muteBtn = document.getElementById("muteBtn") as HTMLButtonElement;
+    const restartBtn = document.getElementById("restartBtn") as HTMLButtonElement;
+    const boothUI = {
+        overlay: document.getElementById("gameOverlay") as HTMLElement,
+        attractView: document.getElementById("attractView") as HTMLElement,
+        countdownView: document.getElementById("countdownView") as HTMLElement,
+        playingView: document.getElementById("playingView") as HTMLElement,
+        gameoverView: document.getElementById("gameoverView") as HTMLElement,
+        countdownLabel: document.getElementById("countdownLabel") as HTMLElement,
+        leaderboardPanel: document.getElementById("leaderboardPanel") as HTMLElement,
+        leaderboardList: document.getElementById("leaderboardList") as HTMLOListElement,
+        leaderboardStatus: document.getElementById("leaderboardStatus") as HTMLElement,
+        finalScore: document.getElementById("finalScore") as HTMLElement,
+        unbankedLost: document.getElementById("unbankedLost") as HTMLElement,
+        maxStreak: document.getElementById("maxStreak") as HTMLElement,
+        hits: document.getElementById("hits") as HTMLElement,
+        chokes: document.getElementById("chokes") as HTMLElement,
+        cashOuts: document.getElementById("cashOuts") as HTMLElement,
+        accuracy: document.getElementById("accuracy") as HTMLElement,
+        archetypeTitle: document.getElementById("archetypeTitle") as HTMLElement,
+        archetypeSubtitle: document.getElementById("archetypeSubtitle") as HTMLElement,
+        cardPreview: document.getElementById("cardPreview") as HTMLCanvasElement,
+        gameoverTimer: document.getElementById("gameoverTimer") as HTMLElement,
+        tagEntry: document.querySelector(".tag-entry") as HTMLElement,
+        tagInput: document.getElementById("tagInput") as HTMLInputElement,
+        startNameInput: document.getElementById("startNameInput") as HTMLInputElement,
+        startBtn: document.getElementById("startBtn") as HTMLButtonElement,
+        laneLeftBtn: document.getElementById("laneLeftBtn") as HTMLButtonElement,
+        laneRightBtn: document.getElementById("laneRightBtn") as HTMLButtonElement,
+        saveScoreBtn: document.getElementById("saveScoreBtn") as HTMLButtonElement,
+        playAgainBtn: document.getElementById("playAgainBtn") as HTMLButtonElement,
+        newRacerBtn: document.getElementById("newRacerBtn") as HTMLButtonElement,
+        downloadCardBtn: document.getElementById("downloadCardBtn") as HTMLButtonElement,
+        shareCardBtn: document.getElementById("shareCardBtn") as HTMLButtonElement,
+        shareStatus: document.getElementById("shareStatus") as HTMLElement,
+        resetBoardBtn: document.getElementById("resetBoardBtn") as HTMLButtonElement,
+    };
+
+    const audio = new GrayboxAudio();
+    const game = new SkylineClutchGraybox(canvas, cashOutBtn, audio, boothUI);
+
+    muteBtn.addEventListener("click", () => {
+        const nextMuted = !audio.isMuted();
+        audio.setMuted(nextMuted);
+        syncAudioToggle(muteBtn, nextMuted);
+    });
+
+    syncAudioToggle(muteBtn, audio.isMuted());
+
+    restartBtn.addEventListener("click", () => {
+        game.restart();
+    });
+
+    game.start();
+}

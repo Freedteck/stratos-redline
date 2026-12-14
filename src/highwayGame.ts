@@ -1,0 +1,765 @@
+import type { GrayboxAudio } from "./audio";
+import { computeArchetype, type RunStats } from "./archetype";
+import { downloadClutchCard, renderClutchCard, shareClutchCard, type ClutchCardShareNavigator } from "./clutchCard";
+import {
+    allocateBoothCallsign,
+    clearLeaderboard,
+    getLeaderboard,
+    recordScore,
+    sanitizeRacerName,
+    updateScoreTag,
+} from "./leaderboard";
+import { HighwaySimulation, type HighwayEvent, type HighwayState } from "./highway";
+import { HIGHWAY_CONTACT_EFFECT_LIFETIME_SEC, renderHighway, type HighwayContactEffect } from "./highwayRenderer";
+import { createRacerAvatarDataUrl } from "./racerAvatar";
+
+export type GamePhase = "attract" | "countdown" | "playing" | "gameover";
+
+export interface BoothUI {
+    overlay: HTMLElement;
+    attractView: HTMLElement;
+    countdownView: HTMLElement;
+    playingView: HTMLElement;
+    gameoverView: HTMLElement;
+    countdownLabel: HTMLElement;
+    leaderboardPanel: HTMLElement;
+    leaderboardList: HTMLOListElement;
+    leaderboardStatus: HTMLElement;
+    finalScore: HTMLElement;
+    unbankedLost: HTMLElement;
+    maxStreak: HTMLElement;
+    hits: HTMLElement;
+    chokes: HTMLElement;
+    cashOuts: HTMLElement;
+    accuracy: HTMLElement;
+    archetypeTitle: HTMLElement;
+    archetypeSubtitle: HTMLElement;
+    cardPreview: HTMLCanvasElement;
+    gameoverTimer: HTMLElement;
+    tagEntry: HTMLElement;
+    tagInput: HTMLInputElement;
+    startNameInput: HTMLInputElement;
+    startBtn: HTMLButtonElement;
+    laneLeftBtn: HTMLButtonElement;
+    laneRightBtn: HTMLButtonElement;
+    saveScoreBtn: HTMLButtonElement;
+    playAgainBtn: HTMLButtonElement;
+    newRacerBtn?: HTMLButtonElement | null;
+    downloadCardBtn: HTMLButtonElement;
+    shareCardBtn: HTMLButtonElement;
+    shareStatus: HTMLElement;
+    resetBoardBtn: HTMLButtonElement;
+}
+
+interface TouchStart {
+    id: number;
+    x: number;
+    y: number;
+}
+
+export class SkylineClutchGraybox {
+    private readonly ctx: CanvasRenderingContext2D;
+    private readonly simulation = new HighwaySimulation();
+    private readonly canvas: HTMLCanvasElement;
+    private readonly cashOutBtn: HTMLButtonElement;
+    private readonly audio: GrayboxAudio;
+    private readonly ui: BoothUI;
+    private readonly contactEffects: HighwayContactEffect[] = [];
+    private logicalHeight = 540;
+    private lastFrameTime = 0;
+    private rafId: number | null = null;
+    private countdownElapsed = 0;
+    private countdownCue = "3";
+    private gameoverInactivity = 25;
+    private scoreSaved = false;
+    private savedEntryId: string | null = null;
+    private resetConfirmUntil = 0;
+    private roundSummaryLogged = false;
+    private menuAudioUnlocked = false;
+    private touchStart: TouchStart | null = null;
+    private currentPlayerName = "";
+    private runFallbackName = "";
+    private lastWarningSecond = 0;
+    public phase: GamePhase = "attract";
+
+    constructor(canvas: HTMLCanvasElement, cashOutBtn: HTMLButtonElement, audio: GrayboxAudio, ui: BoothUI) {
+        this.canvas = canvas;
+        this.cashOutBtn = cashOutBtn;
+        this.audio = audio;
+        this.ui = ui;
+        const context = canvas.getContext("2d");
+        if (!context) {
+            throw new Error("Could not initialize 2D canvas context.");
+        }
+        this.ctx = context;
+        this.currentPlayerName = sanitizeRacerName(ui.startNameInput.value) || allocateBoothCallsign();
+        this.runFallbackName = this.currentPlayerName;
+        ui.startNameInput.value = this.currentPlayerName;
+        this.resizeCanvas();
+        this.bindEvents();
+        this.syncUi();
+        this.refreshLeaderboard();
+    }
+
+    public get state(): HighwayState {
+        return this.simulation.state;
+    }
+
+    public get roundStats(): Pick<HighwayState, "maxStreak" | "hits" | "nearMisses" | "chokes" | "cashOuts"> {
+        return this.state;
+    }
+
+    public start(): void {
+        if (this.rafId !== null) {
+            cancelAnimationFrame(this.rafId);
+        }
+        this.lastFrameTime = performance.now();
+        const tick = (now: number) => {
+            const dt = Math.max(0, (now - this.lastFrameTime) / 1000);
+            this.lastFrameTime = now;
+            this.update(dt, now / 1000);
+            this.render(now / 1000);
+            this.rafId = requestAnimationFrame(tick);
+        };
+        this.rafId = requestAnimationFrame(tick);
+    }
+
+    public update(dt: number, nowSec: number): void {
+        const elapsed = Math.max(0, dt);
+        this.updateContactEffects(elapsed);
+        if (this.resetConfirmUntil > 0 && nowSec > this.resetConfirmUntil) {
+            this.clearResetConfirmation();
+        }
+
+        if (this.phase === "playing") {
+            this.simulation.step(elapsed, this.logicalHeight);
+            this.audio.updateMusic(this.state.stage);
+            this.processEvents();
+            this.syncCashOutUrgency();
+            if (this.state.timeRemaining > 0 && this.state.timeRemaining <= 5 && this.state.pendingPoints > 0) {
+                const wholeSecond = Math.ceil(this.state.timeRemaining);
+                if (wholeSecond !== this.lastWarningSecond) {
+                    this.lastWarningSecond = wholeSecond;
+                    this.audio.playFinishWarning?.();
+                }
+            }
+            if (this.state.timeRemaining <= 0) {
+                this.finishRound();
+            }
+        } else {
+            this.audio.updateMenuMusic();
+            if (this.phase === "countdown") {
+                this.updateCountdown(elapsed);
+            } else if (this.phase === "gameover") {
+                this.gameoverInactivity = Math.max(0, this.gameoverInactivity - elapsed);
+                this.ui.gameoverTimer.textContent = String(Math.ceil(this.gameoverInactivity));
+                if (this.gameoverInactivity <= 0) {
+                    this.reset();
+                }
+            }
+        }
+    }
+
+    public render(nowSec: number): void {
+        renderHighway(
+            this.ctx,
+            this.state,
+            nowSec,
+            this.isCompactViewport(),
+            this.logicalHeight,
+            this.getUnitScale(),
+            this.contactEffects
+        );
+    }
+
+    public reset(): void {
+        this.activateMenuAudio();
+        this.currentPlayerName = allocateBoothCallsign();
+        this.runFallbackName = this.currentPlayerName;
+        this.ui.startNameInput.value = this.currentPlayerName;
+        this.clearRunSession();
+        this.phase = "attract";
+        this.gameoverInactivity = 25;
+        this.syncUi();
+        this.refreshLeaderboard();
+    }
+
+    public newRacer(): void {
+        this.reset();
+    }
+
+    public startRun(): void {
+        if (this.phase === "attract") {
+            this.beginCountdown();
+        }
+    }
+
+    public playAgain(): void {
+        if (this.phase === "attract" || this.phase === "gameover") {
+            this.beginCountdown();
+        }
+    }
+
+    public restart(): void {
+        if (this.phase === "playing") {
+            this.beginCountdown();
+        } else if (this.phase !== "countdown") {
+            this.reset();
+        }
+    }
+
+    public moveLane(direction: -1 | 1): void {
+        if (this.phase === "playing") {
+            this.simulation.shiftLane(direction);
+            this.syncLaneButtons();
+        }
+    }
+
+    public setLane(lane: number): void {
+        if (this.phase === "playing") {
+            this.simulation.setLane(lane);
+            this.syncLaneButtons();
+        }
+    }
+
+    public cashOut(): void {
+        if (this.phase !== "playing" || this.state.timeRemaining <= 0) {
+            return;
+        }
+        this.simulation.cashOut();
+        this.processEvents();
+        this.syncUi();
+    }
+
+    private syncLaneButtons(): void {
+        const isPlaying = this.phase === "playing";
+        this.ui.laneLeftBtn.disabled = !isPlaying || this.state.lane <= 0;
+        this.ui.laneRightBtn.disabled = !isPlaying || this.state.lane >= 2;
+    }
+
+    private syncCashOutUrgency(): void {
+        const isPlaying = this.phase === "playing";
+        const hasPending = isPlaying && this.state.pendingPoints > 0;
+        const isUrgent = hasPending && this.state.timeRemaining > 0 && this.state.timeRemaining <= 8;
+        this.cashOutBtn.disabled = !hasPending;
+        if (this.cashOutBtn.dataset) {
+            this.cashOutBtn.dataset.urgent = isUrgent ? "true" : "false";
+        }
+    }
+
+    private resizeCanvas(): void {
+        const pixelRatio = window.devicePixelRatio || 1;
+        const rect = this.canvas.getBoundingClientRect();
+        this.logicalHeight = this.isCompactViewport() && rect.width > 0 && rect.height > 0
+            ? Math.round(rect.height * 960 / rect.width)
+            : 540;
+        this.canvas.width = Math.round(960 * pixelRatio);
+        this.canvas.height = Math.round(this.logicalHeight * pixelRatio);
+        this.ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    }
+
+    private isCompactViewport(): boolean {
+        return window.innerWidth <= 768 || window.innerHeight > window.innerWidth;
+    }
+
+    private getUnitScale(): number {
+        const width = this.canvas.getBoundingClientRect().width;
+        return this.isCompactViewport() && width > 0 ? Math.max(1, 960 / width) : 1;
+    }
+
+    private getLogicalPointerPosition(event: PointerEvent): { x: number; y: number } | null {
+        const rect = this.canvas.getBoundingClientRect();
+        if (rect.width <= 0 || rect.height <= 0) {
+            return null;
+        }
+        return {
+            x: (event.clientX - rect.left) * 960 / rect.width,
+            y: (event.clientY - rect.top) * this.logicalHeight / rect.height,
+        };
+    }
+
+    private isInsideCanvas(point: { x: number; y: number } | null): point is { x: number; y: number } {
+        return point !== null && point.x >= 0 && point.x <= 960 && point.y >= 0 && point.y <= this.logicalHeight;
+    }
+
+    private beginCountdown(): void {
+        this.activateMenuAudio();
+        if (this.phase === "attract") {
+            this.currentPlayerName = sanitizeRacerName(this.ui.startNameInput.value) || allocateBoothCallsign();
+        } else if (this.phase === "gameover") {
+            this.currentPlayerName = sanitizeRacerName(this.ui.tagInput.value) || this.currentPlayerName || allocateBoothCallsign();
+        } else if (!this.currentPlayerName) {
+            this.currentPlayerName = sanitizeRacerName(this.ui.tagInput.value) || allocateBoothCallsign();
+        }
+        this.runFallbackName = this.currentPlayerName;
+        this.ui.startNameInput.value = this.currentPlayerName;
+        this.clearRunSession();
+        this.phase = "countdown";
+        this.ui.countdownLabel.textContent = this.countdownCue;
+        this.audio.playCountdown();
+        this.syncUi();
+    }
+
+    private clearRunSession(): void {
+        this.simulation.reset();
+        this.contactEffects.length = 0;
+        this.countdownElapsed = 0;
+        this.countdownCue = "3";
+        this.gameoverInactivity = 25;
+        this.scoreSaved = false;
+        this.savedEntryId = null;
+        this.roundSummaryLogged = false;
+        this.lastWarningSecond = 0;
+        this.touchStart = null;
+        this.lastFrameTime = performance.now();
+        this.ui.tagInput.value = this.currentPlayerName;
+        this.ui.leaderboardStatus.textContent = "";
+        this.ui.shareStatus.textContent = "";
+        this.ui.saveScoreBtn.disabled = false;
+        this.ui.saveScoreBtn.hidden = true;
+        this.ui.saveScoreBtn.textContent = "RETRY SAVE";
+        this.clearResetConfirmation();
+    }
+
+    private updateCountdown(dt: number): void {
+        this.countdownElapsed += dt;
+        const cue = this.countdownElapsed < 0.75
+            ? "3"
+            : this.countdownElapsed < 1.5
+                ? "2"
+                : this.countdownElapsed < 2.25
+                    ? "1"
+                    : "GO!";
+        if (cue !== this.countdownCue) {
+            this.countdownCue = cue;
+            this.ui.countdownLabel.textContent = cue;
+            this.audio.playCountdown(cue === "GO!");
+        }
+        if (this.countdownElapsed >= 3) {
+            const gameplayElapsed = this.countdownElapsed - 3;
+            this.phase = "playing";
+            this.audio.startMusic(this.state.stage);
+            this.syncUi();
+            this.simulation.step(gameplayElapsed, this.logicalHeight);
+            this.audio.updateMusic(this.state.stage);
+            this.processEvents();
+            this.syncCashOutUrgency();
+            if (this.state.timeRemaining <= 0) {
+                this.finishRound();
+            }
+        }
+    }
+
+    private processEvents(): void {
+        this.simulation.drainEvents().forEach((event) => {
+            this.playEvent(event);
+            if (event.type !== "cashOut") {
+                this.contactEffects.push({
+                    type: event.type,
+                    x: event.contact.x,
+                    y: event.contact.y,
+                    points: event.type === "pickup" || event.type === "nearMiss" ? event.points : 0,
+                    lostPoints: event.type === "pickup" || event.type === "nearMiss" ? 0 : event.lostPoints,
+                    age: 0,
+                });
+            }
+        });
+    }
+
+    private updateContactEffects(dt: number): void {
+        this.contactEffects.forEach((effect) => { effect.age += dt; });
+        for (let index = this.contactEffects.length - 1; index >= 0; index--) {
+            if (this.contactEffects[index].age >= HIGHWAY_CONTACT_EFFECT_LIFETIME_SEC) {
+                this.contactEffects.splice(index, 1);
+            }
+        }
+    }
+
+    private playEvent(event: HighwayEvent): void {
+        if (event.type === "pickup") {
+            this.audio.accentMusic("hit");
+            this.audio.playHit(this.state.streak);
+        } else if (event.type === "nearMiss") {
+            this.audio.accentMusic("nearMiss");
+            this.audio.playNearMiss?.();
+        } else if (event.type === "drain") {
+            this.audio.accentMusic("drain");
+            this.audio.playDrain();
+        } else if (event.type === "wipeout") {
+            this.audio.accentMusic("wipeout");
+            this.audio.playChoke();
+        } else {
+            this.audio.accentMusic("cashOut");
+            this.audio.playCashOut();
+        }
+    }
+
+    private finishRound(): void {
+        if (this.roundSummaryLogged) {
+            return;
+        }
+        this.roundSummaryLogged = true;
+        this.activateMenuAudio();
+        console.info({
+            finalScore: this.state.totalScore,
+            unbankedLost: this.state.pendingPoints,
+            maxStreak: this.state.maxStreak,
+            hits: this.state.hits,
+            chokes: this.state.chokes,
+            cashOuts: this.state.cashOuts,
+        });
+
+        this.phase = "gameover";
+        this.gameoverInactivity = 25;
+        this.scoreSaved = false;
+        this.ui.finalScore.textContent = String(this.state.totalScore);
+        this.ui.unbankedLost.textContent = String(this.state.pendingPoints);
+        this.ui.maxStreak.textContent = String(this.state.maxStreak);
+        this.ui.hits.textContent = String(this.state.hits);
+        this.ui.chokes.textContent = String(this.state.chokes);
+        this.ui.cashOuts.textContent = String(this.state.cashOuts);
+        this.ui.accuracy.textContent = `${Math.round(
+            this.state.hits / Math.max(1, this.state.hits + this.state.chokes) * 100
+        )}%`;
+        this.ui.gameoverTimer.textContent = "25";
+        const archetype = computeArchetype(this.getRunStats());
+        this.ui.archetypeTitle.textContent = archetype.title;
+        this.ui.archetypeSubtitle.textContent = archetype.subtitle;
+        this.ui.tagInput.value = this.currentPlayerName;
+        this.savedEntryId = null;
+        this.ui.saveScoreBtn.disabled = false;
+        this.ui.saveScoreBtn.hidden = true;
+        this.ui.saveScoreBtn.textContent = "RETRY SAVE";
+        this.ui.leaderboardStatus.textContent = "";
+        this.ui.shareStatus.textContent = "";
+        this.clearResetConfirmation();
+        this.refreshLeaderboard();
+        this.renderCardPreview();
+        this.syncUi();
+        this.saveScore(true);
+    }
+
+    private syncUi(): void {
+        const isAttract = this.phase === "attract";
+        const isCountdown = this.phase === "countdown";
+        const isPlaying = this.phase === "playing";
+        const isGameover = this.phase === "gameover";
+        this.ui.overlay.hidden = isPlaying;
+        this.ui.overlay.dataset.phase = this.phase;
+        this.ui.attractView.hidden = !isAttract;
+        this.ui.countdownView.hidden = !isCountdown;
+        this.ui.playingView.hidden = !isPlaying;
+        this.ui.gameoverView.hidden = !isGameover;
+        this.ui.leaderboardPanel.hidden = !isAttract && !isGameover;
+        this.ui.tagEntry.hidden = !isGameover;
+        this.resizeCanvas();
+        this.syncCashOutUrgency();
+        this.syncLaneButtons();
+        this.ui.downloadCardBtn.disabled = !isGameover;
+        this.ui.shareCardBtn.disabled = !isGameover;
+        if (this.ui.newRacerBtn) {
+            this.ui.newRacerBtn.disabled = !isGameover;
+        }
+    }
+
+    private refreshLeaderboard(animateRows = true): void {
+        const entries = getLeaderboard();
+        const list = this.ui.leaderboardList;
+        list.replaceChildren();
+        if (entries.length === 0) {
+            const emptyRow = list.ownerDocument.createElement("li");
+            emptyRow.className = "empty-board";
+            const title = list.ownerDocument.createElement("strong");
+            title.className = "empty-board-title";
+            title.textContent = "GRID OPEN";
+            const message = list.ownerDocument.createElement("span");
+            message.className = "empty-board-copy";
+            message.textContent = "NO RUNS RECORDED YET";
+            const callToAction = list.ownerDocument.createElement("span");
+            callToAction.className = "empty-board-cta";
+            callToAction.textContent = "SET THE FIRST PACE";
+            emptyRow.append(title, message, callToAction);
+            list.append(emptyRow);
+            return;
+        }
+        entries.forEach((entry, index) => {
+            const row = list.ownerDocument.createElement("li");
+            const classes: string[] = [];
+            if (entry.id === this.savedEntryId) classes.push("is-player-entry");
+            if (!animateRows) classes.push("is-static-row");
+            row.className = classes.join(" ");
+            row.style.animationDelay = `${index * 55}ms`;
+            row.dataset.entryId = entry.id;
+            const rank = list.ownerDocument.createElement("span");
+            rank.className = "rank-badge";
+            rank.textContent = `#${index + 1}`;
+            const tag = list.ownerDocument.createElement("span");
+            tag.className = "board-tag";
+            const avatar = list.ownerDocument.createElement("img");
+            avatar.className = "racer-avatar";
+            avatar.alt = "";
+            avatar.src = createRacerAvatarDataUrl(entry.tag);
+            const name = list.ownerDocument.createElement("span");
+            name.className = "board-tag-name";
+            name.textContent = entry.tag;
+            tag.append(avatar, name);
+            const streak = list.ownerDocument.createElement("span");
+            streak.className = "board-streak";
+            streak.textContent = `${entry.maxStreak}x`;
+            const score = list.ownerDocument.createElement("span");
+            score.className = "board-score";
+            score.textContent = String(entry.score);
+            row.append(rank, tag, streak, score);
+            list.append(row);
+        });
+    }
+
+    private saveScore(animateRows = false): void {
+        this.noteGameoverActivity();
+        if (this.phase !== "gameover") return;
+        const playerName = sanitizeRacerName(this.ui.tagInput.value) || this.currentPlayerName || this.runFallbackName;
+        if (!playerName) return;
+        try {
+            const wasSaved = this.scoreSaved;
+            this.currentPlayerName = playerName;
+            this.ui.tagInput.value = playerName;
+            const entry = this.scoreSaved && this.savedEntryId
+                ? updateScoreTag(this.savedEntryId, playerName)
+                : recordScore(this.state.totalScore, this.state.maxStreak, playerName);
+            if (!entry) {
+                this.ui.leaderboardStatus.textContent = "RUN NO LONGER ON THE LOCAL BOARD";
+                return;
+            }
+            const boardEntries = getLeaderboard();
+            const isVisible = boardEntries.some((boardEntry) => boardEntry.id === entry.id);
+            this.scoreSaved = true;
+            this.savedEntryId = entry.id;
+            this.ui.saveScoreBtn.disabled = true;
+            this.ui.saveScoreBtn.hidden = true;
+            this.refreshLeaderboard(animateRows);
+            this.ui.leaderboardStatus.textContent = isVisible
+                ? (wasSaved ? "RACER ID UPDATED · BOARD LIVE" : "RUN SAVED · BOARD LIVE")
+                : (wasSaved ? "RACER ID UPDATED · LIVE MONITOR SYNCED" : "LOGGED TO TODAY'S LIVE FEED");
+            this.renderCardPreview();
+        } catch {
+            this.ui.saveScoreBtn.disabled = false;
+            this.ui.saveScoreBtn.hidden = false;
+            this.ui.saveScoreBtn.textContent = "RETRY SAVE";
+            this.ui.leaderboardStatus.textContent = "COULD NOT SAVE — CHECK LOCAL STORAGE";
+        }
+    }
+
+    private resetBoard(): void {
+        this.noteGameoverActivity();
+        if (this.phase !== "attract" && this.phase !== "gameover") return;
+        const nowSec = performance.now() / 1000;
+        if (this.resetConfirmUntil > 0 && nowSec <= this.resetConfirmUntil) {
+            try {
+                clearLeaderboard();
+                this.savedEntryId = null;
+                this.scoreSaved = false;
+                if (this.phase === "attract") {
+                    this.currentPlayerName = allocateBoothCallsign();
+                    this.runFallbackName = this.currentPlayerName;
+                    this.ui.startNameInput.value = this.currentPlayerName;
+                }
+                this.refreshLeaderboard();
+                this.ui.leaderboardStatus.textContent = "LOCAL BOARD CLEARED · READY FOR RACER-01";
+            } catch {
+                this.ui.leaderboardStatus.textContent = "COULD NOT CLEAR — CHECK LOCAL STORAGE";
+            }
+            this.clearResetConfirmation();
+            return;
+        }
+        this.resetConfirmUntil = nowSec + 2;
+        this.ui.resetBoardBtn.textContent = "Confirm Reset?";
+        this.ui.leaderboardStatus.textContent = "Click again within 2 seconds to clear the board";
+    }
+
+    private clearResetConfirmation(): void {
+        this.resetConfirmUntil = 0;
+        this.ui.resetBoardBtn.textContent = "Reset Board";
+    }
+
+    private noteGameoverActivity(): void {
+        if (this.phase === "gameover") {
+            this.gameoverInactivity = 25;
+            this.ui.gameoverTimer.textContent = "25";
+        }
+    }
+
+    private activateMenuAudio(): void {
+        this.menuAudioUnlocked = true;
+        this.audio.startMenuMusic();
+    }
+
+    private getRunStats(): RunStats {
+        return {
+            totalScore: this.state.totalScore,
+            unbankedLost: this.state.pendingPoints,
+            maxStreak: this.state.maxStreak,
+            hits: this.state.hits,
+            chokes: this.state.chokes,
+            cashOuts: this.state.cashOuts,
+        };
+    }
+
+    private getActiveCardName(): string {
+        return sanitizeRacerName(this.ui.tagInput.value) || this.currentPlayerName || this.runFallbackName;
+    }
+
+    private renderCardPreview(): void {
+        const ctx = this.ui.cardPreview.getContext("2d");
+        if (ctx) renderClutchCard(ctx, this.getRunStats(), this.getActiveCardName());
+    }
+
+    private downloadCard(): void {
+        this.noteGameoverActivity();
+        if (this.phase === "gameover") {
+            downloadClutchCard(this.getRunStats(), this.getActiveCardName(), this.canvas.ownerDocument);
+        }
+    }
+
+    private async shareCard(): Promise<void> {
+        this.noteGameoverActivity();
+        if (this.phase !== "gameover") return;
+        this.ui.shareStatus.textContent = "PREPARING CLUTCH CARD…";
+        try {
+            const documentRef = this.canvas.ownerDocument;
+            const navigatorRef = (documentRef.defaultView?.navigator as ClutchCardShareNavigator | undefined) ?? navigator;
+            const result = await shareClutchCard(this.getRunStats(), this.getActiveCardName(), documentRef, navigatorRef);
+            if (this.phase !== "gameover") return;
+            this.ui.shareStatus.textContent = result.status === "shared"
+                ? "CLUTCH CARD SHARED"
+                : result.status === "cancelled"
+                    ? "SHARE CANCELLED"
+                    : result.copied
+                        ? "PNG DOWNLOADED · CAPTION COPIED"
+                        : "PNG DOWNLOADED · COPY CAPTION MANUALLY";
+        } catch {
+            this.ui.shareStatus.textContent = "COULD NOT SHARE CLUTCH CARD";
+        }
+    }
+
+    private setPointerLane(x: number): void {
+        this.setLane(Math.min(2, Math.floor(x / 320)));
+    }
+
+    private bindEvents(): void {
+        window.addEventListener("resize", () => this.resizeCanvas());
+        window.addEventListener("pointerdown", () => {
+            if (!this.menuAudioUnlocked) this.activateMenuAudio();
+        }, { once: true, capture: true });
+        window.addEventListener("keydown", (event: KeyboardEvent) => {
+            if (!this.menuAudioUnlocked) this.activateMenuAudio();
+            const target = event.target as HTMLElement | null;
+            if (target?.closest?.("input, button, textarea, select, [contenteditable='true']")) return;
+            const key = event.key.toLowerCase();
+            if (event.code === "Space") {
+                if (this.phase === "attract") {
+                    event.preventDefault();
+                    this.startRun();
+                } else if (this.phase === "playing") {
+                    event.preventDefault();
+                    this.cashOut();
+                }
+            } else if (key === "arrowleft" || key === "a") {
+                event.preventDefault();
+                this.moveLane(-1);
+            } else if (key === "arrowright" || key === "d") {
+                event.preventDefault();
+                this.moveLane(1);
+            } else if (event.key === "Shift" || key === "e") {
+                event.preventDefault();
+                this.cashOut();
+            }
+        });
+
+        this.canvas.addEventListener("pointerdown", (event: PointerEvent) => {
+            if (!event.isPrimary) return;
+            const point = this.getLogicalPointerPosition(event);
+            if (!this.isInsideCanvas(point)) return;
+            if (event.pointerType === "touch") {
+                this.touchStart = { id: event.pointerId, x: point.x, y: point.y };
+            } else if (event.button === 2) {
+                this.cashOut();
+            } else if (event.button === 0) {
+                if (this.phase === "attract") this.startRun();
+                else this.setPointerLane(point.x);
+            }
+        });
+        this.canvas.addEventListener("pointerup", (event: PointerEvent) => {
+            if (!this.touchStart || this.touchStart.id !== event.pointerId) return;
+            const start = this.touchStart;
+            this.touchStart = null;
+            const point = this.getLogicalPointerPosition(event);
+            if (!this.isInsideCanvas(point)) return;
+            const dx = point.x - start.x;
+            const dy = point.y - start.y;
+            if (Math.hypot(dx, dy) <= 16) {
+                this.setPointerLane(point.x);
+            } else if (Math.abs(dx) > Math.abs(dy)) {
+                const lanes = Math.abs(dx) > 320 ? 2 : 1;
+                this.setLane(this.state.lane + Math.sign(dx) * lanes);
+            }
+        });
+        this.canvas.addEventListener("pointercancel", (event: PointerEvent) => {
+            if (this.touchStart?.id === event.pointerId) this.touchStart = null;
+        });
+        this.canvas.addEventListener("contextmenu", (event: MouseEvent) => event.preventDefault());
+
+        this.cashOutBtn.addEventListener("click", () => this.cashOut());
+        this.ui.laneLeftBtn.addEventListener("click", () => this.moveLane(-1));
+        this.ui.laneRightBtn.addEventListener("click", () => this.moveLane(1));
+        this.ui.startBtn.addEventListener("click", () => this.startRun());
+        this.ui.saveScoreBtn.addEventListener("click", () => this.saveScore(false));
+        this.ui.playAgainBtn.addEventListener("click", () => this.playAgain());
+        this.ui.newRacerBtn?.addEventListener("click", () => this.newRacer());
+        this.ui.resetBoardBtn.addEventListener("click", () => this.resetBoard());
+        this.ui.downloadCardBtn.addEventListener("click", () => this.downloadCard());
+        this.ui.shareCardBtn.addEventListener("click", () => { void this.shareCard(); });
+        this.ui.startNameInput.addEventListener("input", () => {
+            const name = sanitizeRacerName(this.ui.startNameInput.value);
+            if (name !== this.ui.startNameInput.value) this.ui.startNameInput.value = name;
+            this.currentPlayerName = name;
+        });
+        this.ui.startNameInput.addEventListener("blur", () => {
+            if (!sanitizeRacerName(this.ui.startNameInput.value)) {
+                this.currentPlayerName = this.runFallbackName || allocateBoothCallsign();
+                this.ui.startNameInput.value = this.currentPlayerName;
+            }
+        });
+        this.ui.startNameInput.addEventListener("keydown", (event: KeyboardEvent) => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                this.startRun();
+            }
+        });
+        this.ui.tagInput.addEventListener("input", () => {
+            this.noteGameoverActivity();
+            const name = sanitizeRacerName(this.ui.tagInput.value);
+            if (name !== this.ui.tagInput.value) this.ui.tagInput.value = name;
+            if (name) {
+                this.currentPlayerName = name;
+                if (this.scoreSaved && this.savedEntryId) {
+                    this.saveScore(false);
+                    return;
+                }
+            }
+            this.renderCardPreview();
+        });
+        this.ui.tagInput.addEventListener("blur", () => {
+            if (!sanitizeRacerName(this.ui.tagInput.value)) {
+                const fallback = this.currentPlayerName || this.runFallbackName || allocateBoothCallsign();
+                this.ui.tagInput.value = fallback;
+                this.saveScore(false);
+            }
+        });
+        this.ui.tagInput.addEventListener("keydown", (event: KeyboardEvent) => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                this.saveScore(false);
+            }
+        });
+    }
+}

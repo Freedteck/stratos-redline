@@ -1,0 +1,419 @@
+import { GAME_CONFIG } from "./config";
+import { boundsOverlap, CAR_DEPTH, projectCar, projectEntity } from "./highwayGeometry";
+
+export type HighwayEntityType = "core" | "drain" | "wipeout";
+export type HighwayStage = 1 | 2 | 3;
+export interface HighwayContact {
+    depth: number;
+    x: number;
+    y: number;
+}
+
+export type HighwayEvent =
+    | { type: "pickup"; points: number; lane: number; contact: HighwayContact }
+    | { type: "nearMiss"; points: number; lane: number; contact: HighwayContact }
+    | { type: "drain"; lane: number; lostPoints: number; contact: HighwayContact }
+    | { type: "wipeout"; lane: number; lostPoints: number; contact: HighwayContact }
+    | { type: "cashOut"; points: number };
+
+export interface HighwayEntity {
+    id: number;
+    lane: number;
+    type: HighwayEntityType;
+    depth: number;
+    value: number;
+    grazed?: boolean;
+    nearMissAwarded?: boolean;
+}
+
+export interface HighwayState {
+    timeRemaining: number;
+    totalScore: number;
+    pendingPoints: number;
+    streak: number;
+    maxStreak: number;
+    hits: number;
+    nearMisses: number;
+    chokes: number;
+    cashOuts: number;
+    lane: number;
+    carPosition: number;
+    steering: number;
+    speed: number;
+    stage: HighwayStage;
+    roadOffset: number;
+    entities: HighwayEntity[];
+    transitionText: string;
+    transitionRemaining: number;
+    shake: number;
+    bankingFlash: number;
+}
+
+export const HIGHWAY_STAGE_NAMES: Record<HighwayStage, string> = {
+    1: "SKYLINE RUSH",
+    2: "SHIFT & WEAVE",
+    3: "FINAL OVERDRIVE",
+};
+
+const ROUND_DURATION = GAME_CONFIG.roundDurationSec;
+const STAGE_DURATION = 25;
+const FIXED_STEP = 1 / 60;
+const SPAWN_INTERVALS: Record<HighwayStage, number> = { 1: 1.55, 2: 1.08, 3: 0.88 };
+const STAGE_SPEEDS: Record<HighwayStage, number> = {
+    1: GAME_CONFIG.baseSpeed,
+    2: 620,
+    3: GAME_CONFIG.maxSpeed,
+};
+const CORE_VALUES: Record<HighwayStage, number> = { 1: 100, 2: 150, 3: 225 };
+const NEAR_MISS_BASE_POINTS = 40;
+
+export class HighwaySimulation {
+    public state: HighwayState;
+    private elapsedTime = 0;
+    private spawnElapsed = 0;
+    private nextEntityId = 1;
+    private readonly events: HighwayEvent[] = [];
+    private readonly random: () => number;
+
+    constructor(random: () => number = Math.random) {
+        this.random = random;
+        this.state = this.createState();
+    }
+
+    private createState(): HighwayState {
+        return {
+            timeRemaining: ROUND_DURATION,
+            totalScore: 0,
+            pendingPoints: 0,
+            streak: 0,
+            maxStreak: 0,
+            hits: 0,
+            nearMisses: 0,
+            chokes: 0,
+            cashOuts: 0,
+            lane: 1,
+            carPosition: 1,
+            steering: 0,
+            speed: STAGE_SPEEDS[1],
+            stage: 1,
+            roadOffset: 0,
+            entities: [],
+            transitionText: "",
+            transitionRemaining: 0,
+            shake: 0,
+            bankingFlash: 0,
+        };
+    }
+
+    public reset(): void {
+        this.state = this.createState();
+        this.elapsedTime = 0;
+        this.spawnElapsed = 0;
+        this.nextEntityId = 1;
+        this.events.length = 0;
+    }
+
+    public setLane(lane: number): void {
+        const nextLane = Math.max(0, Math.min(2, Math.round(lane)));
+        this.state.steering = Math.sign(nextLane - this.state.lane);
+        this.state.lane = nextLane;
+    }
+
+    public shiftLane(direction: -1 | 1): void {
+        this.setLane(this.state.lane + direction);
+    }
+
+    public cashOut(): number {
+        const banked = this.state.pendingPoints;
+        if (banked <= 0) {
+            return 0;
+        }
+        this.state.totalScore += banked;
+        this.state.pendingPoints = 0;
+        this.state.streak = 0;
+        this.state.cashOuts += 1;
+        this.state.bankingFlash = 0.65;
+        this.events.push({ type: "cashOut", points: banked });
+        return banked;
+    }
+
+    public step(dt: number, height = 540): void {
+        if (dt <= 0 || this.state.timeRemaining <= 0) {
+            return;
+        }
+
+        let remaining = Math.min(dt, ROUND_DURATION, this.state.timeRemaining);
+        this.state.shake *= Math.exp(-7 * remaining);
+        while (remaining > 0 && this.state.timeRemaining > 0) {
+            const step = Math.min(FIXED_STEP, remaining, this.state.timeRemaining);
+            this.stepFrame(step, height);
+            remaining -= step;
+        }
+    }
+
+    public drainEvents(): HighwayEvent[] {
+        return this.events.splice(0, this.events.length);
+    }
+
+    private stepFrame(dt: number, height: number): void {
+        this.elapsedTime = Math.min(ROUND_DURATION, this.elapsedTime + dt);
+        this.state.timeRemaining = Math.max(0, Math.round((ROUND_DURATION - this.elapsedTime) * 1e9) / 1e9);
+        const stage = Math.min(3, Math.floor((this.elapsedTime + 1e-9) / STAGE_DURATION) + 1) as HighwayStage;
+        if (stage !== this.state.stage) {
+            this.state.stage = stage;
+            this.state.transitionText = `STAGE ${stage}: ${HIGHWAY_STAGE_NAMES[stage]}`;
+            this.state.transitionRemaining = 2.4;
+        }
+
+        this.state.speed = STAGE_SPEEDS[this.state.stage];
+        this.state.roadOffset = (this.state.roadOffset + this.state.speed * dt) % 1200;
+        this.state.transitionRemaining = Math.max(0, this.state.transitionRemaining - dt);
+        this.state.bankingFlash = Math.max(0, this.state.bankingFlash - dt);
+        const previousCarPosition = this.state.carPosition;
+        const difference = this.state.lane - this.state.carPosition;
+        this.state.carPosition += difference * Math.min(1, dt * 8.5);
+        this.state.steering = Math.max(-1, Math.min(1, difference * 3.2));
+        const nextCarPosition = this.state.carPosition;
+
+        this.spawnElapsed += dt;
+        const interval = SPAWN_INTERVALS[this.state.stage];
+        while (this.spawnElapsed >= interval) {
+            this.spawnElapsed -= interval;
+            this.spawnWave();
+        }
+
+        this.state.entities.forEach((entity) => {
+            const previousDepth = entity.depth;
+            entity.depth += this.state.speed / 1100 * dt;
+            const contact = this.findContact(entity, previousDepth, entity.depth, previousCarPosition, nextCarPosition, height);
+            if (contact) {
+                this.resolveCollision(entity, contact);
+                entity.depth = 1.03;
+            } else {
+                const entityBounds = projectEntity(entity.type, entity.lane, entity.depth, height);
+                const carBounds = projectCar(this.state.carPosition, height);
+                if (
+                    entity.type !== "core" &&
+                    entityBounds.bottom >= carBounds.top &&
+                    entityBounds.top <= carBounds.bottom &&
+                    Math.abs(entity.lane - this.state.carPosition) <= 1.15
+                ) {
+                    entity.grazed = true;
+                }
+                if (
+                    entity.grazed &&
+                    !entity.nearMissAwarded &&
+                    entity.type !== "core" &&
+                    entityBounds.y >= carBounds.y + 6
+                ) {
+                    entity.nearMissAwarded = true;
+                    const points = NEAR_MISS_BASE_POINTS * this.getMultiplier(this.state.streak);
+                    this.state.pendingPoints += points;
+                    this.state.nearMisses += 1;
+                    this.events.push({
+                        type: "nearMiss",
+                        points,
+                        lane: entity.lane,
+                        contact: {
+                            depth: CAR_DEPTH,
+                            x: (carBounds.x + entityBounds.x) / 2,
+                            y: carBounds.y - 8,
+                        },
+                    });
+                }
+                if (entityBounds.top > carBounds.bottom) {
+                    entity.depth = 1.03;
+                }
+            }
+        });
+        this.state.entities = this.state.entities.filter((entity) => entity.depth <= 1.02);
+    }
+
+    private findContact(
+        entity: HighwayEntity,
+        previousDepth: number,
+        nextDepth: number,
+        previousCarPosition: number,
+        nextCarPosition: number,
+        height: number
+    ): HighwayContact | null {
+        const sampleCount = 16;
+        let previousSample = 0;
+        let contactAt: number | null = null;
+
+        const overlapsAt = (progress: number): boolean => {
+            const depth = previousDepth + (nextDepth - previousDepth) * progress;
+            const carPosition = previousCarPosition + (nextCarPosition - previousCarPosition) * progress;
+            return boundsOverlap(
+                projectEntity(entity.type, entity.lane, depth, height),
+                projectCar(carPosition, height)
+            );
+        };
+
+        if (overlapsAt(0)) {
+            contactAt = 0;
+        } else {
+            for (let index = 1; index <= sampleCount; index++) {
+                const sample = index / sampleCount;
+                if (overlapsAt(sample)) {
+                    let low = previousSample;
+                    let high = sample;
+                    for (let iteration = 0; iteration < 12; iteration++) {
+                        const middle = (low + high) / 2;
+                        if (overlapsAt(middle)) high = middle;
+                        else low = middle;
+                    }
+                    contactAt = high;
+                    break;
+                }
+                previousSample = sample;
+            }
+        }
+
+        if (contactAt === null) return null;
+        const depth = previousDepth + (nextDepth - previousDepth) * contactAt;
+        const carPosition = previousCarPosition + (nextCarPosition - previousCarPosition) * contactAt;
+        const entityBounds = projectEntity(entity.type, entity.lane, depth, height);
+        const carBounds = projectCar(carPosition, height);
+        const left = Math.max(entityBounds.left, carBounds.left);
+        const right = Math.min(entityBounds.right, carBounds.right);
+        const top = Math.max(entityBounds.top, carBounds.top);
+        const bottom = Math.min(entityBounds.bottom, carBounds.bottom);
+        return { depth, x: (left + right) / 2, y: (top + bottom) / 2 };
+    }
+
+    private spawnWave(): void {
+        if (this.state.timeRemaining <= 0) {
+            return;
+        }
+
+        const roll = this.random();
+        const primary = Math.min(2, Math.floor(this.random() * 3));
+        const secondary = (primary + 1 + (this.random() < 0.5 ? 0 : 1)) % 3;
+        const tertiary = 3 - primary - secondary;
+
+        let wave: Array<{ lane: number; type: HighwayEntityType }>;
+        if (this.state.stage === 1) {
+            if (roll < 0.08) {
+                wave = [
+                    { lane: primary, type: "wipeout" },
+                    { lane: secondary, type: "core" },
+                ];
+            } else if (roll < 0.34) {
+                wave = [
+                    { lane: primary, type: "drain" },
+                    { lane: secondary, type: "core" },
+                ];
+            } else {
+                wave = [
+                    { lane: primary, type: "core" },
+                    { lane: secondary, type: "core" },
+                ];
+            }
+        } else if (this.state.stage === 2) {
+            if (roll < 0.22) {
+                wave = [
+                    { lane: primary, type: "wipeout" },
+                    { lane: secondary, type: "drain" },
+                    { lane: tertiary, type: "core" },
+                ];
+            } else if (roll < 0.46) {
+                wave = [
+                    { lane: primary, type: "drain" },
+                    { lane: secondary, type: "drain" },
+                    { lane: tertiary, type: "core" },
+                ];
+            } else if (roll < 0.70) {
+                wave = [
+                    { lane: primary, type: "wipeout" },
+                    { lane: secondary, type: "core" },
+                ];
+            } else if (roll < 0.85) {
+                wave = [
+                    { lane: primary, type: "drain" },
+                    { lane: secondary, type: "core" },
+                ];
+            } else {
+                wave = [
+                    { lane: primary, type: "core" },
+                    { lane: secondary, type: "core" },
+                ];
+            }
+        } else if (roll < 0.24) {
+            wave = [
+                { lane: primary, type: "wipeout" },
+                { lane: secondary, type: "wipeout" },
+                { lane: tertiary, type: "core" },
+            ];
+        } else if (roll < 0.50) {
+            wave = [
+                { lane: primary, type: "wipeout" },
+                { lane: secondary, type: "drain" },
+                { lane: tertiary, type: "core" },
+            ];
+        } else if (roll < 0.72) {
+            wave = [
+                { lane: primary, type: "wipeout" },
+                { lane: secondary, type: "core" },
+            ];
+        } else if (roll < 0.86) {
+            wave = [
+                { lane: primary, type: "drain" },
+                { lane: secondary, type: "drain" },
+                { lane: tertiary, type: "core" },
+            ];
+        } else {
+            wave = [
+                { lane: primary, type: "core" },
+                { lane: secondary, type: "core" },
+            ];
+        }
+
+        wave.forEach(({ lane, type }) => {
+            this.state.entities.push({
+                id: this.nextEntityId++,
+                lane,
+                type,
+                depth: 0,
+                value: type === "core" ? CORE_VALUES[this.state.stage] : 0,
+            });
+        });
+    }
+
+    private resolveCollision(entity: HighwayEntity, contact: HighwayContact): void {
+        if (entity.type === "core") {
+            const multiplier = this.getMultiplier(this.state.streak);
+            const points = entity.value * multiplier;
+            this.state.pendingPoints += points;
+            this.state.streak += 1;
+            this.state.hits += 1;
+            this.state.maxStreak = Math.max(this.state.maxStreak, this.state.streak);
+            this.events.push({ type: "pickup", points, lane: entity.lane, contact });
+            return;
+        }
+
+        this.state.chokes += 1;
+        if (entity.type === "drain") {
+            const previousPoints = this.state.pendingPoints;
+            this.state.pendingPoints = Math.round(this.state.pendingPoints * 0.6);
+            this.state.streak = Math.max(0, this.state.streak - 2);
+            this.state.shake = Math.max(this.state.shake, 5);
+            this.events.push({ type: "drain", lane: entity.lane, lostPoints: previousPoints - this.state.pendingPoints, contact });
+            return;
+        }
+
+        const lostPoints = this.state.pendingPoints;
+        this.state.pendingPoints = 0;
+        this.state.streak = 0;
+        this.state.shake = Math.max(this.state.shake, 12);
+        this.events.push({ type: "wipeout", lane: entity.lane, lostPoints, contact });
+    }
+
+    private getMultiplier(streak: number): number {
+        if (streak >= 8) return 8;
+        if (streak >= 6) return 5;
+        if (streak >= 4) return 3;
+        if (streak >= 2) return 2;
+        return 1;
+    }
+}
