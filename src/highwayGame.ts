@@ -1,6 +1,6 @@
-import type { GrayboxAudio } from "./audio";
+import type { StratosAudio } from "./audio";
 import { computeArchetype, type RunStats } from "./archetype";
-import { downloadClutchCard, renderClutchCard, shareClutchCard, type ClutchCardShareNavigator } from "./clutchCard";
+import { downloadCollectorCard, renderCollectorCard, shareCollectorCard, type CollectorCardShareNavigator } from "./collectorCard";
 import {
     allocateBoothCallsign,
     clearLeaderboard,
@@ -63,13 +63,13 @@ interface TouchStart {
     y: number;
 }
 
-export class SkylineClutchGraybox {
+export class StratosRedlineGame {
     private readonly ctx: CanvasRenderingContext2D;
     private readonly simulation = new HighwaySimulation();
     private readonly demoSimulation = new HighwaySimulation();
     private readonly canvas: HTMLCanvasElement;
     private readonly cashOutBtn: HTMLButtonElement;
-    private readonly audio: GrayboxAudio;
+    private readonly audio: StratosAudio;
     private readonly ui: BoothUI;
     private readonly contactEffects: HighwayContactEffect[] = [];
     private readonly demoContactEffects: HighwayContactEffect[] = [];
@@ -92,7 +92,7 @@ export class SkylineClutchGraybox {
     private lastWarningSecond = 0;
     public phase: GamePhase = "attract";
 
-    constructor(canvas: HTMLCanvasElement, cashOutBtn: HTMLButtonElement, audio: GrayboxAudio, ui: BoothUI) {
+    constructor(canvas: HTMLCanvasElement, cashOutBtn: HTMLButtonElement, audio: StratosAudio, ui: BoothUI) {
         this.canvas = canvas;
         this.cashOutBtn = cashOutBtn;
         this.audio = audio;
@@ -727,13 +727,13 @@ export class SkylineClutchGraybox {
 
     private renderCardPreview(): void {
         const ctx = this.ui.cardPreview.getContext("2d");
-        if (ctx) renderClutchCard(ctx, this.getRunStats(), this.getActiveCardName(), this.selectedVehicle);
+        if (ctx) renderCollectorCard(ctx, this.getRunStats(), this.getActiveCardName(), this.selectedVehicle);
     }
 
     private downloadCard(): void {
         this.noteGameoverActivity();
         if (this.phase === "gameover") {
-            downloadClutchCard(this.getRunStats(), this.getActiveCardName(), this.canvas.ownerDocument, this.selectedVehicle);
+            downloadCollectorCard(this.getRunStats(), this.getActiveCardName(), this.canvas.ownerDocument, this.selectedVehicle);
         }
     }
 
@@ -743,8 +743,8 @@ export class SkylineClutchGraybox {
         this.ui.shareStatus.textContent = "PREPARING COLLECTOR CARD…";
         try {
             const documentRef = this.canvas.ownerDocument;
-            const navigatorRef = (documentRef.defaultView?.navigator as ClutchCardShareNavigator | undefined) ?? navigator;
-            const result = await shareClutchCard(this.getRunStats(), this.getActiveCardName(), documentRef, navigatorRef, this.selectedVehicle);
+            const navigatorRef = (documentRef.defaultView?.navigator as CollectorCardShareNavigator | undefined) ?? navigator;
+            const result = await shareCollectorCard(this.getRunStats(), this.getActiveCardName(), documentRef, navigatorRef, this.selectedVehicle);
             if (this.phase !== "gameover") return;
             this.ui.shareStatus.textContent = result.status === "shared"
                 ? "COLLECTOR CARD SHARED"

@@ -14,13 +14,16 @@ registerHooks({
 const {
     allocateBoothCallsign,
     clearLeaderboard,
+    DAILY_RUNS_STORAGE_KEY,
     getDailyRuns,
     getLeaderboard,
+    LEADERBOARD_STORAGE_KEY,
+    RACER_COUNTER_STORAGE_KEY,
     recordScore,
     sanitizeRacerName,
     updateScoreTag,
 } = await import("../src/leaderboard.ts");
-const STORAGE_KEY = "skyline_clutch_leaderboard_v1";
+const STORAGE_KEY = LEADERBOARD_STORAGE_KEY;
 
 function withStorage(t, storage) {
     const originalStorage = globalThis.localStorage;
@@ -83,7 +86,7 @@ test("seeds a varied first-visit board and allocates persistent unique booth cal
     const second = allocateBoothCallsign();
     assert.match(first, /^RACER-\d{2,}$/);
     assert.notEqual(first, second);
-    assert.equal(sanitizeRacerName("skyline_clutch-25-long"), "SKYLINE_CLUT");
+    assert.equal(sanitizeRacerName("stratos_redline-25-long"), "STRATOS_REDL");
 
     clearLeaderboard();
     assert.deepEqual(getLeaderboard(), []);
@@ -148,11 +151,38 @@ test("tracks daily live runs below top-eight cutoffs and resets callsigns to RAC
     assert.equal(getLeaderboard().some(({ id }) => id === beginner.id), false);
     assert.equal(getDailyRuns().some(({ id, tag }) => id === beginner.id && tag === "ROOKIE1"), true);
 
-    const renamed = updateScoreTag(beginner.id, "CLUTCH1");
-    assert.equal(renamed?.tag, "CLUTCH1");
-    assert.equal(getDailyRuns().some(({ id, tag }) => id === beginner.id && tag === "CLUTCH1"), true);
+    const renamed = updateScoreTag(beginner.id, "APEX1");
+    assert.equal(renamed?.tag, "APEX1");
+    assert.equal(getDailyRuns().some(({ id, tag }) => id === beginner.id && tag === "APEX1"), true);
 
     clearLeaderboard();
     assert.deepEqual(getDailyRuns(), []);
     assert.equal(allocateBoothCallsign(), "RACER-01");
+});
+
+test("migrates legacy localStorage keys once into stratos_redline_* without losing saved runs", (t) => {
+    const now = Date.now();
+    const storage = createStorage();
+    storage.values.set("skyline_clutch_leaderboard_v1", JSON.stringify([
+        { id: "legacy-1", tag: "LEGACY", score: 1750, maxStreak: 9, createdAt: now },
+    ]));
+    storage.values.set("skyline_clutch_daily_runs_v1", JSON.stringify([
+        { id: "legacy-1", tag: "LEGACY", score: 1750, maxStreak: 9, createdAt: now },
+    ]));
+    storage.values.set("skyline_clutch_racer_counter_v1", "7");
+    withStorage(t, storage);
+
+    const migratedBoard = getLeaderboard();
+    assert.equal(migratedBoard.length, 1);
+    assert.equal(migratedBoard[0].tag, "LEGACY");
+    assert.ok(storage.values.get(LEADERBOARD_STORAGE_KEY));
+
+    const migratedDaily = getDailyRuns(new Date(now));
+    assert.equal(migratedDaily.length, 1);
+    assert.equal(migratedDaily[0].id, "legacy-1");
+    assert.ok(storage.values.get(DAILY_RUNS_STORAGE_KEY));
+
+    const nextCallsign = allocateBoothCallsign();
+    assert.equal(nextCallsign, "RACER-08");
+    assert.equal(storage.values.get(RACER_COUNTER_STORAGE_KEY), "8");
 });

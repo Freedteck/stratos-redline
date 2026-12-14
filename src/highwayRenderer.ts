@@ -479,71 +479,165 @@ function drawSuperbike(ctx: CanvasRenderingContext2D, state: HighwayState, heigh
     const { x, y, size } = projection;
     const streakGlow = Math.min(1, state.streak / 8);
     const helmetPalette = getRacerAvatarPalette(playerName);
+    const riderShift = state.steering * -4.5;
+    const treadPhase = (state.roadOffset * 0.28) % 9;
 
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(state.steering * -VEHICLE_SPECS.bike.leanRadians);
     ctx.scale(size, size);
-    ctx.shadowColor = streakGlow > 0 ? "#54d4ff" : "rgba(0, 174, 239, 0.38)";
-    ctx.shadowBlur = 10 + streakGlow * 26;
+    ctx.shadowBlur = 0;
 
-    // Grounded rear slick tire & swingarm
+    // Tight asphalt contact shadow directly under the bike (no outer oval shield aura)
     drawPolygon(ctx, [
-        [-9, 10], [9, 10], [11, 30], [7, CAR_REAR_EXTENT], [-7, CAR_REAR_EXTENT], [-11, 30],
-    ], "#070d16", "#5a7186", 1.5);
-    drawPolygon(ctx, [[-4, 15], [4, 15], [5, 34], [-5, 34]], "#152332", "#7c94aa", 1);
+        [-13, 18], [13, 18], [15, CAR_REAR_EXTENT + 2], [-15, CAR_REAR_EXTENT + 2],
+    ], "rgba(3, 8, 16, 0.52)");
 
-    // Sculpted cyber-aero front cowl & side fairings
+    // Compact front nose fairing & aero bubble windscreen (front tip at -CAR_FRONT_EXTENT)
     drawPolygon(ctx, [
-        [-8, -CAR_FRONT_EXTENT], [-16, -34], [-22, -12], [-19, 12], [-11, 28], [11, 28], [19, 12], [22, -12], [16, -34], [8, -CAR_FRONT_EXTENT],
-    ], "#087eb0", "#d8f6ff", 1.8);
+        [-6, -CAR_FRONT_EXTENT], [6, -CAR_FRONT_EXTENT], [12, -37], [13, -24], [-13, -24], [-12, -37],
+    ], "#087eb0", "#c9f3ff", 1.4);
     drawPolygon(ctx, [
-        [-11, -40], [0, -CAR_FRONT_EXTENT + 2], [11, -40], [16, -18], [12, 6], [-12, 6], [-16, -18],
-    ], "#00aeef", "#8be4ff", 1.3);
+        [-8, -44], [0, -CAR_FRONT_EXTENT + 2], [8, -44], [10, -31], [-10, -31],
+    ], "#0a1e32", "#8be4ff", 1.1);
 
-    // Clip-on handlebars & aero winglet tips aligned to BIKE_HALF_WIDTH (34px)
-    drawPolygon(ctx, [[-17, -26], [-29, -22], [-BIKE_HALF_WIDTH, -17], [-28, -14], [-18, -18]], "#10283e", "#9ae9ff", 1.2);
-    drawPolygon(ctx, [[17, -26], [29, -22], [BIKE_HALF_WIDTH, -17], [28, -14], [18, -18]], "#10283e", "#9ae9ff", 1.2);
+    // Distinct clip-on handlebars, brake/clutch levers & bar-end mirrors aligned to BIKE_HALF_WIDTH (34px)
+    // Left & right metallic clip-on bars
+    drawPolygon(ctx, [[-11, -27], [-26, -24], [-26, -21], [-11, -23]], "#9cb6cb", "#dff4ff", 0.9);
+    drawPolygon(ctx, [[11, -27], [26, -24], [26, -21], [11, -23]], "#9cb6cb", "#dff4ff", 0.9);
+    // Rubber grips
+    drawPolygon(ctx, [[-18, -26], [-27, -24.5], [-27, -20.5], [-18, -22]], "#0b111a", "#4f667a", 0.9);
+    drawPolygon(ctx, [[18, -26], [27, -24.5], [27, -20.5], [18, -22]], "#0b111a", "#4f667a", 0.9);
+    // Front lever guards
+    ctx.strokeStyle = "#c8dfef";
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-19, -27);
+    ctx.lineTo(-26, -28);
+    ctx.moveTo(19, -27);
+    ctx.lineTo(26, -28);
+    ctx.stroke();
+    // Bar-end mirrors extending cleanly to ±BIKE_HALF_WIDTH (34px)
+    drawPolygon(ctx, [[-27, -24], [-BIKE_HALF_WIDTH, -25], [-BIKE_HALF_WIDTH, -19], [-28, -19]], "#0e2236", "#9be9ff", 1.1);
+    drawPolygon(ctx, [[27, -24], [BIKE_HALF_WIDTH, -25], [BIKE_HALF_WIDTH, -19], [28, -19]], "#0e2236", "#9be9ff", 1.1);
+    ctx.fillStyle = "#8ce8ff";
+    ctx.fillRect(-BIKE_HALF_WIDTH + 1.5, -23.5, 4.5, 3);
+    ctx.fillRect(BIKE_HALF_WIDTH - 6, -23.5, 4.5, 3);
 
-    // Tinted aero windscreen
-    drawPolygon(ctx, [[-9, -42], [0, -47], [9, -42], [11, -30], [-11, -30]], "#0c2236", "#a4efff", 1.2);
-
-    // Tucked armored rider shoulders, spine aero hump & boots
+    // Narrow sculpted fuel tank & mid-fairing sides
     drawPolygon(ctx, [
-        [-15, -14], [-18, 2], [-13, 17], [13, 17], [18, 2], [15, -14], [9, -20], [-9, -20],
-    ], "#111f30", "#6186a6", 1.3);
-    drawPolygon(ctx, [[-5, -11], [5, -11], [7, 11], [0, 18], [-7, 11]], "#00aeef", "#d8f6ff", 1);
+        [-12, -24], [12, -24], [14, -4], [11, 10], [-11, 10], [-14, -4],
+    ], "#0a6f9e", "#76dcff", 1.1);
 
-    // Rider helmet tinted to deterministic avatar palette
-    const helmetGrad = ctx.createLinearGradient(-11, -30, 11, -8);
+    // Rear swingarm struts & right-side angled carbon/titanium exhaust muffler
+    drawPolygon(ctx, [[-14, 12], [-10, 12], [-11, 31], [-15, 29]], "#1b2b3c", "#6f8ba3", 1);
+    drawPolygon(ctx, [[10, 12], [14, 12], [15, 29], [11, 31]], "#1b2b3c", "#6f8ba3", 1);
+    drawPolygon(ctx, [[12, 14], [16.5, 16], [17.5, 27], [13.5, 28]], "#182430", "#9db7cc", 1);
+    ctx.fillStyle = "#d9f4ff";
+    ctx.fillRect(14.5, 26.5, 2.5, 2);
+
+    // Clearly visible wide black treaded rear tire (y = 11 to CAR_REAR_EXTENT = 37)
+    drawPolygon(ctx, [
+        [-10, 11], [10, 11], [12, 18], [12, 31], [9, CAR_REAR_EXTENT], [-9, CAR_REAR_EXTENT], [-12, 31], [-12, 18],
+    ], "#080c12", "#324354", 1.4);
+    // Tire crown rubber shading
+    drawPolygon(ctx, [
+        [-6, 12], [6, 12], [7, 35], [-7, 35],
+    ], "#131b26");
+    // Animated rolling tread grooves
+    ctx.strokeStyle = "#223041";
+    ctx.lineWidth = 1.3;
+    for (let ty = 14 + treadPhase; ty < CAR_REAR_EXTENT - 2; ty += 6.5) {
+        ctx.beginPath();
+        ctx.moveTo(-9.5, ty + 1.5);
+        ctx.lineTo(0, ty - 1);
+        ctx.lineTo(9.5, ty + 1.5);
+        ctx.stroke();
+    }
+    // Glowing cyan rim accents flanking the tire shoulders
+    ctx.save();
+    ctx.strokeStyle = "#54d4ff";
+    ctx.shadowColor = "#00aeef";
+    ctx.shadowBlur = 7 + streakGlow * 8;
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.moveTo(-11.2, 19);
+    ctx.lineTo(-11.2, 31);
+    ctx.moveTo(11.2, 19);
+    ctx.lineTo(11.2, 31);
+    ctx.stroke();
+    ctx.restore();
+
+    // Narrow, razor-tapered tail fairing above the exposed rear tire
+    drawPolygon(ctx, [
+        [-12, 4], [12, 4], [10, 15], [6, 21], [-6, 21], [-10, 15],
+    ], "#0d2034", "#7ee0ff", 1.2);
+    drawPolygon(ctx, [
+        [-8, 5], [8, 5], [5, 19], [-5, 19],
+    ], "#00aeef", "#d8f6ff", 0.9);
+    // Twin red LED tail blades
+    ctx.save();
+    ctx.fillStyle = "#ff4464";
+    ctx.shadowColor = "#ff1f46";
+    ctx.shadowBlur = 10;
+    drawPolygon(ctx, [[-10.5, 13.5], [-3.5, 16.5], [-4.5, 19], [-11, 16]], "#ff4464");
+    drawPolygon(ctx, [[10.5, 13.5], [3.5, 16.5], [4.5, 19], [11, 16]], "#ff4464");
+    ctx.restore();
+
+    // Rider tucked lower legs / knee sliders & boots hugging the bike
+    drawPolygon(ctx, [[-14, 0], [-17, 7], [-14, 15], [-10, 14], [-11, 3]], "#101a28", "#4f6b85", 1);
+    drawPolygon(ctx, [[14, 0], [17, 7], [14, 15], [10, 14], [11, 3]], "#101a28", "#4f6b85", 1);
+    ctx.fillStyle = "#dff7ff";
+    ctx.fillRect(-16.5, 6, 2.5, 4);
+    ctx.fillRect(14, 6, 2.5, 4);
+
+    // Rider arms & gloved hands reaching from leaning shoulders onto the clip-on grips
+    drawPolygon(ctx, [
+        [-14 + riderShift, -17], [-23, -23.5], [-21, -20], [-13 + riderShift, -11],
+    ], "#132131", "#5b7d9b", 1);
+    drawPolygon(ctx, [
+        [14 + riderShift, -17], [23, -23.5], [21, -20], [13 + riderShift, -11],
+    ], "#132131", "#5b7d9b", 1);
+
+    // Rider torso & broad armored shoulders in racing jacket (leans dynamically with steer)
+    drawPolygon(ctx, [
+        [-16 + riderShift, -18], [-11 + riderShift, -23], [11 + riderShift, -23], [16 + riderShift, -18],
+        [15 + riderShift, -6], [10 + riderShift * 0.6, 8], [-10 + riderShift * 0.6, 8], [-15 + riderShift, -6],
+    ], "#101b2a", "#6689a8", 1.3);
+    // Cloud9 sky-blue armored shoulder pads & spine aero speed hump
+    drawPolygon(ctx, [[-16 + riderShift, -17], [-11 + riderShift, -21], [-8 + riderShift, -14], [-14 + riderShift, -10]], "#00aeef", "#bceeff", 0.9);
+    drawPolygon(ctx, [[16 + riderShift, -17], [11 + riderShift, -21], [8 + riderShift, -14], [14 + riderShift, -10]], "#00aeef", "#bceeff", 0.9);
+    drawPolygon(ctx, [
+        [-4.5 + riderShift, -15], [4.5 + riderShift, -15], [6 + riderShift * 0.8, 3], [0 + riderShift * 0.7, 9], [-6 + riderShift * 0.8, 3],
+    ], "#00aeef", "#dff7ff", 1);
+
+    // Tucked MotoGP racing helmet tinted to the player's deterministic avatar palette
+    const hx = riderShift * 1.15;
+    const helmetGrad = ctx.createLinearGradient(hx - 10, -36, hx + 10, -14);
     helmetGrad.addColorStop(0, helmetPalette.highlight);
     helmetGrad.addColorStop(1, helmetPalette.accent);
     drawPolygon(ctx, [
-        [-8, -28], [0, -33], [8, -28], [11, -17], [8, -8], [0, -5], [-8, -8], [-11, -17],
-    ], helmetGrad, "#eefbff", 1.6);
-    drawPolygon(ctx, [[-7, -24], [0, -27], [7, -24], [6, -18], [-6, -18]], "#071321", helmetPalette.highlight, 1);
+        [hx - 6.5, -34], [hx, -37], [hx + 6.5, -34], [hx + 10, -25],
+        [hx + 8, -16], [hx, -13.5], [hx - 8, -16], [hx - 10, -25],
+    ], helmetGrad, "#eefbff", 1.5);
+    // Wrap-around dark visor edge & rear helmet aero spoiler
+    drawPolygon(ctx, [
+        [hx - 6.5, -32], [hx, -35], [hx + 6.5, -32], [hx + 5.5, -27], [hx - 5.5, -27],
+    ], "#071321", helmetPalette.highlight, 0.9);
+    drawPolygon(ctx, [
+        [hx - 5, -18], [hx + 5, -18], [hx + 3.5, -14.5], [hx - 3.5, -14.5],
+    ], "#0c1f33", "#c8f2ff", 0.8);
 
-    // Rear tail cowl & glowing twin-blade crimson LED taillight
-    drawPolygon(ctx, [[-11, 16], [11, 16], [8, 29], [-8, 29]], "#0e2236", "#76dcff", 1);
-    ctx.fillStyle = "#ff4a68";
-    ctx.shadowColor = "#ff2e4d";
-    ctx.shadowBlur = 12;
-    ctx.fillRect(-10, 23, 8, 3.5);
-    ctx.fillRect(2, 23, 8, 3.5);
-    ctx.shadowBlur = 0;
-
-    // Single central plasma boost thruster
-    ctx.fillStyle = "#dff8ff";
-    ctx.fillRect(-4, 30, 8, 4);
+    // Plasma boost thrust behind the rear wheel on active streaks
     if (streakGlow > 0) {
-        const flameLength = 15 + streakGlow * 30;
-        ctx.globalAlpha = 0.44 + streakGlow * 0.5;
+        const flameLength = 14 + streakGlow * 28;
+        ctx.globalAlpha = 0.42 + streakGlow * 0.5;
         ctx.shadowColor = "#54d4ff";
-        ctx.shadowBlur = 16 + streakGlow * 20;
-        drawPolygon(ctx, [[-6, 34], [6, 34], [0, 34 + flameLength]], "#00aeef", "#b8f6ff", 1.2);
+        ctx.shadowBlur = 14 + streakGlow * 18;
+        drawPolygon(ctx, [[-5, CAR_REAR_EXTENT - 1], [5, CAR_REAR_EXTENT - 1], [0, CAR_REAR_EXTENT + flameLength]], "#00aeef", "#b8f6ff", 1.1);
         ctx.shadowBlur = 0;
         ctx.globalAlpha *= 0.92;
-        drawPolygon(ctx, [[-3.5, 35], [3.5, 35], [0, 34 + flameLength * 0.68]], "#fff5cc");
+        drawPolygon(ctx, [[-2.8, CAR_REAR_EXTENT], [2.8, CAR_REAR_EXTENT], [0, CAR_REAR_EXTENT + flameLength * 0.66]], "#fff5cc");
     }
     ctx.restore();
     ctx.globalAlpha = 1;

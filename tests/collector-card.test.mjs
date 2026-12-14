@@ -13,14 +13,14 @@ registerHooks({
 
 const { computeArchetype } = await import("../src/archetype.ts");
 const {
-    CLUTCH_CARD_HEIGHT,
-    CLUTCH_CARD_WIDTH,
+    COLLECTOR_CARD_HEIGHT,
+    COLLECTOR_CARD_WIDTH,
     computeCardRarity,
-    downloadClutchCard,
-    getClutchRunCode,
-    renderClutchCard,
-    shareClutchCard,
-} = await import("../src/clutchCard.ts");
+    downloadCollectorCard,
+    getCollectorRunCode,
+    renderCollectorCard,
+    shareCollectorCard,
+} = await import("../src/collectorCard.ts");
 
 const baseStats = {
     totalScore: 0,
@@ -92,16 +92,16 @@ test("assigns collector rarity at score-and-streak thresholds with a stable run 
     assert.equal(computeCardRarity({ ...baseStats, totalScore: 10000, maxStreak: 12 }).title, "OVERDRIVE");
 
     const stats = { ...baseStats, totalScore: 750, unbankedLost: 100, maxStreak: 6, hits: 8, chokes: 2, cashOuts: 3 };
-    assert.match(getClutchRunCode(stats), /^RUN #\d{3}$/);
-    assert.equal(getClutchRunCode(stats), getClutchRunCode({ ...stats }));
-    assert.notEqual(getClutchRunCode(stats), getClutchRunCode({ ...stats, totalScore: 751 }));
+    assert.match(getCollectorRunCode(stats), /^RUN #\d{3}$/);
+    assert.equal(getCollectorRunCode(stats), getCollectorRunCode({ ...stats }));
+    assert.notEqual(getCollectorRunCode(stats), getCollectorRunCode({ ...stats, totalScore: 751 }));
 });
 
 test("renders requested card content and defines zero-attempt accuracy as zero", () => {
     const calls = [];
     const ctx = createCardContext(calls);
 
-    renderClutchCard(ctx, {
+    renderCollectorCard(ctx, {
         ...baseStats,
         totalScore: 750,
         unbankedLost: 100,
@@ -114,13 +114,13 @@ test("renders requested card content and defines zero-attempt accuracy as zero",
     const labels = calls.filter(([kind]) => kind === "fillText").map(([, text]) => text);
     assert.ok(calls.some(([kind, x, y, width, height]) =>
         kind === "fillRect" && x === 0 && y === 0 &&
-        width === CLUTCH_CARD_WIDTH && height === CLUTCH_CARD_HEIGHT
+        width === COLLECTOR_CARD_WIDTH && height === COLLECTOR_CARD_HEIGHT
     ));
     assert.ok(labels.includes("STRATOS REDLINE"));
     assert.ok(labels.includes("C9"));
     assert.ok(labels.includes("CALCULATED BANKER"));
     assert.ok(labels.includes("ROOKIE"));
-    assert.ok(labels.includes(getClutchRunCode({
+    assert.ok(labels.includes(getCollectorRunCode({
         ...baseStats,
         totalScore: 750,
         unbankedLost: 100,
@@ -139,12 +139,12 @@ test("renders requested card content and defines zero-attempt accuracy as zero",
     assert.ok(calls.some(([kind]) => kind === "beginPath"));
 
     calls.length = 0;
-    renderClutchCard(ctx, baseStats);
+    renderCollectorCard(ctx, baseStats);
     assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === "0%"));
     assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === "GT SUPERCAR"));
 
     calls.length = 0;
-    renderClutchCard(ctx, baseStats, "MOTO", "bike");
+    renderCollectorCard(ctx, baseStats, "MOTO", "bike");
     assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === "APEX SUPERBIKE"));
 });
 
@@ -183,7 +183,7 @@ test("downloads an 800x420 PNG with a sanitized tag and removes the temporary li
         },
     };
 
-    downloadClutchCard({ ...baseStats, hits: 1 }, "a-b!9", documentRef);
+    downloadCollectorCard({ ...baseStats, hits: 1 }, "a-b!9", documentRef);
 
     assert.equal(links.length, 1);
     assert.equal(links[0].download, "stratos-redline-card.png");
@@ -229,7 +229,7 @@ test("shares the generated card image and caption when native file sharing is su
         clipboard: { writeText: async () => assert.fail("native share should not use clipboard") },
     };
 
-    const sharing = shareClutchCard({ ...baseStats, totalScore: 840, maxStreak: 6, cashOuts: 2 }, "ACE", documentRef, navigatorRef);
+    const sharing = shareCollectorCard({ ...baseStats, totalScore: 840, maxStreak: 6, cashOuts: 2 }, "ACE", documentRef, navigatorRef);
     assert.equal(shareInvoked, true, "navigator.share must run within the button's activation");
     const result = await sharing;
 
@@ -246,7 +246,7 @@ test("falls back to downloading the card and copying a caption when native shari
     let copied = "";
     const navigatorRef = { clipboard: { writeText: async (caption) => { copied = caption; } } };
 
-    const result = await shareClutchCard({ ...baseStats, totalScore: 230 }, "PLY", documentRef, navigatorRef);
+    const result = await shareCollectorCard({ ...baseStats, totalScore: 230 }, "PLY", documentRef, navigatorRef);
 
     assert.equal(result.status, "fallback");
     assert.equal(result.copied, true);
@@ -266,7 +266,7 @@ test("does not trigger fallback downloads for a cancelled native share", async (
         clipboard: { writeText: async () => { copied = true; } },
     };
 
-    const result = await shareClutchCard(baseStats, "PLY", documentRef, navigatorRef);
+    const result = await shareCollectorCard(baseStats, "PLY", documentRef, navigatorRef);
 
     assert.equal(result.status, "cancelled");
     assert.equal(copied, false);
@@ -281,7 +281,7 @@ test("falls back after native share rejection and reports clipboard write failur
         clipboard: { writeText: async () => { throw new Error("Clipboard unavailable"); } },
     };
 
-    const result = await shareClutchCard({ ...baseStats, totalScore: 500 }, "ACE", documentRef, navigatorRef);
+    const result = await shareCollectorCard({ ...baseStats, totalScore: 500 }, "ACE", documentRef, navigatorRef);
 
     assert.equal(result.status, "fallback");
     assert.equal(result.copied, false);

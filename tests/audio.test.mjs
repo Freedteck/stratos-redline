@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-const { AUDIO_ASSET_PATHS, GrayboxAudio } = await import("../src/audio.ts");
+const { AUDIO_ASSET_PATHS, StratosAudio } = await import("../src/audio.ts");
 
 class FakeAudioContext {
     currentTime = 0;
@@ -63,7 +63,7 @@ test("procedural music schedules notes, gets more energetic by stage, and respon
     const context = new FakeAudioContext();
     globalThis.window = { AudioContext: class { constructor() { return context; } } };
     try {
-        const audio = new GrayboxAudio();
+        const audio = new StratosAudio();
         audio.startMusic(1);
         audio.updateMusic(1);
         const firstStageNotes = context.oscillators.length;
@@ -95,7 +95,7 @@ test("music follows mute state and stops scheduling after the run ends", () => {
     const context = new FakeAudioContext();
     globalThis.window = { AudioContext: class { constructor() { return context; } } };
     try {
-        const audio = new GrayboxAudio();
+        const audio = new StratosAudio();
         audio.startMusic(1);
         const musicGain = context.gains[0];
         assert.equal(musicGain.gain.value, 0.3);
@@ -121,7 +121,7 @@ test("starting muted still unlocks audio and routes effects through the shared c
     context.state = "suspended";
     globalThis.window = { AudioContext: class { constructor() { return context; } } };
     try {
-        const audio = new GrayboxAudio();
+        const audio = new StratosAudio();
         audio.setMuted(true);
         audio.startMusic(2);
 
@@ -145,7 +145,7 @@ test("menu and driving music use separate crossfaded buses and skip stale menu b
     const context = new FakeAudioContext();
     globalThis.window = { AudioContext: class { constructor() { return context; } } };
     try {
-        const audio = new GrayboxAudio();
+        const audio = new StratosAudio();
         audio.startMenuMusic();
         const menuBus = context.gains.find((gain) => gain.destination === context.compressors[0]);
         assert.ok(menuBus);
@@ -190,7 +190,7 @@ test("routes near-miss and finish-warning cues through the shared dynamics compr
     const context = new FakeAudioContext();
     globalThis.window = { AudioContext: class { constructor() { return context; } } };
     try {
-        const audio = new GrayboxAudio();
+        const audio = new StratosAudio();
         audio.startMusic(3);
         const beforeNearMiss = context.oscillators.length;
         audio.playNearMiss();
@@ -246,7 +246,7 @@ test("caps engine playbackRate to 0.90-1.45, throttles rapid SFX, and reports un
     };
     globalThis.window = { AudioContext: class { constructor() { return context; } } };
     try {
-        const audio = new GrayboxAudio();
+        const audio = new StratosAudio();
         const states = [];
         audio.onStateChange((suspended) => states.push(suspended));
         assert.equal(audio.isSuspended(), true);

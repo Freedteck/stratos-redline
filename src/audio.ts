@@ -36,7 +36,7 @@ export const AUDIO_ASSET_PATHS = {
 
 export type AudioAssetKey = keyof typeof AUDIO_ASSET_PATHS;
 
-export class GrayboxAudio {
+export class StratosAudio {
     private ctx: AudioContext | null = null;
     private muted = false;
     private musicBus: GainNode | null = null;
@@ -786,5 +786,3 @@ export class GrayboxAudio {
         osc.stop(time + duration + 0.01);
     }
 }
-
-export { GrayboxAudio as StratosAudio };

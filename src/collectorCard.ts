@@ -3,16 +3,16 @@ import { VEHICLE_SPECS, type VehicleType } from "./highwayGeometry";
 import { sanitizeRacerName } from "./leaderboard";
 import { renderRacerAvatar } from "./racerAvatar";
 
-export const CLUTCH_CARD_WIDTH = 800;
-export const CLUTCH_CARD_HEIGHT = 420;
+export const COLLECTOR_CARD_WIDTH = 800;
+export const COLLECTOR_CARD_HEIGHT = 420;
 
-export interface ClutchCardRarity {
+export interface CollectorCardRarity {
     title: "ROOKIE" | "CIRCUIT" | "APEX" | "OVERDRIVE";
     accent: string;
     palette: string[];
 }
 
-export function computeCardRarity(stats: RunStats): ClutchCardRarity {
+export function computeCardRarity(stats: RunStats): CollectorCardRarity {
     if (stats.totalScore >= 10000 && stats.maxStreak >= 12) {
         return { title: "OVERDRIVE", accent: "#70f3d0", palette: ["#ff4fd8", "#70f3d0", "#fff0a8", "#8e7bff"] };
     }
@@ -25,7 +25,7 @@ export function computeCardRarity(stats: RunStats): ClutchCardRarity {
     return { title: "ROOKIE", accent: "#c2d0df", palette: ["#53677f", "#e4edf5", "#8296ad"] };
 }
 
-export function getClutchRunCode(stats: RunStats): string {
+export function getCollectorRunCode(stats: RunStats): string {
     const identity = [stats.totalScore, stats.unbankedLost, stats.maxStreak, stats.hits, stats.chokes, stats.cashOuts].join(":");
     let hash = 2166136261;
     for (let index = 0; index < identity.length; index++) {
@@ -93,7 +93,7 @@ function drawSuperbikeWatermark(ctx: CanvasRenderingContext2D, accent: string): 
     ctx.restore();
 }
 
-export function renderClutchCard(
+export function renderCollectorCard(
     ctx: CanvasRenderingContext2D,
     stats: RunStats,
     tag?: string,
@@ -105,20 +105,20 @@ export function renderClutchCard(
     const accuracy = Math.round(stats.hits / Math.max(1, stats.hits + stats.chokes) * 100);
     const playerTag = sanitizeTag(tag);
 
-    const background = ctx.createLinearGradient(0, 0, CLUTCH_CARD_WIDTH, CLUTCH_CARD_HEIGHT);
+    const background = ctx.createLinearGradient(0, 0, COLLECTOR_CARD_WIDTH, COLLECTOR_CARD_HEIGHT);
     background.addColorStop(0, "#06101e");
     background.addColorStop(0.52, "#0f2339");
     background.addColorStop(1, "#050d18");
     ctx.fillStyle = background;
-    ctx.fillRect(0, 0, CLUTCH_CARD_WIDTH, CLUTCH_CARD_HEIGHT);
-    const detailWash = ctx.createLinearGradient(500, 0, 800, CLUTCH_CARD_HEIGHT);
+    ctx.fillRect(0, 0, COLLECTOR_CARD_WIDTH, COLLECTOR_CARD_HEIGHT);
+    const detailWash = ctx.createLinearGradient(500, 0, 800, COLLECTOR_CARD_HEIGHT);
     detailWash.addColorStop(0, `${rarity.palette[0]}40`);
     detailWash.addColorStop(0.5, "#112841");
     detailWash.addColorStop(1, "#0b1727");
     ctx.fillStyle = detailWash;
-    ctx.fillRect(500, 0, 300, CLUTCH_CARD_HEIGHT);
+    ctx.fillRect(500, 0, 300, COLLECTOR_CARD_HEIGHT);
 
-    const border = ctx.createLinearGradient(0, 0, CLUTCH_CARD_WIDTH, CLUTCH_CARD_HEIGHT);
+    const border = ctx.createLinearGradient(0, 0, COLLECTOR_CARD_WIDTH, COLLECTOR_CARD_HEIGHT);
     rarity.palette.forEach((color, index) => border.addColorStop(index / (rarity.palette.length - 1), color));
     ctx.save();
     ctx.strokeStyle = border;
@@ -271,19 +271,19 @@ export function renderClutchCard(
 
     ctx.fillStyle = rarity.accent;
     ctx.font = `800 14px ${monoFont}`;
-    ctx.fillText(getClutchRunCode(stats), 526, 388);
+    ctx.fillText(getCollectorRunCode(stats), 526, 388);
     ctx.fillStyle = "#dff7ff";
     ctx.font = `700 9px ${monoFont}`;
     ctx.fillText("EDITION / RUN CODE", 526, 403);
 }
 
-export interface ClutchCardShareNavigator {
+export interface CollectorCardShareNavigator {
     share?: (data: ShareData) => Promise<void>;
     canShare?: (data: ShareData) => boolean;
     clipboard?: Pick<Clipboard, "writeText">;
 }
 
-export type ClutchCardShareResult =
+export type CollectorCardShareResult =
     | { status: "shared" }
     | { status: "cancelled" }
     | { status: "fallback"; copied: boolean };
@@ -295,11 +295,11 @@ function createCardCanvas(
     vehicle: VehicleType = "car"
 ): HTMLCanvasElement {
     const canvas = documentRef.createElement("canvas");
-    canvas.width = CLUTCH_CARD_WIDTH;
-    canvas.height = CLUTCH_CARD_HEIGHT;
+    canvas.width = COLLECTOR_CARD_WIDTH;
+    canvas.height = COLLECTOR_CARD_HEIGHT;
     const ctx = canvas.getContext("2d");
-    if (!ctx) throw new Error("Could not initialize Clutch Card canvas context.");
-    renderClutchCard(ctx, stats, tag, vehicle);
+    if (!ctx) throw new Error("Could not initialize Collector Card canvas context.");
+    renderCollectorCard(ctx, stats, tag, vehicle);
     return canvas;
 }
 
@@ -316,15 +316,15 @@ function triggerDownload(canvas: HTMLCanvasElement, documentRef: Document): void
     }
 }
 
-export function createClutchCardCaption(stats: RunStats, tag?: string, vehicle: VehicleType = "car"): string {
+export function createCollectorCardCaption(stats: RunStats, tag?: string, vehicle: VehicleType = "car"): string {
     const playerTag = sanitizeTag(tag);
     const archetype = computeArchetype(stats);
     const rarity = computeCardRarity(stats);
     const vehicleLabel = VEHICLE_SPECS[vehicle].label;
-    return `STRATOS REDLINE · ${playerTag} (${vehicleLabel}) scored ${stats.totalScore} · ${rarity.title} · ${archetype.title} · ${getClutchRunCode(stats)} · best streak ${stats.maxStreak} · ${stats.cashOuts} cash-outs`;
+    return `STRATOS REDLINE · ${playerTag} (${vehicleLabel}) scored ${stats.totalScore} · ${rarity.title} · ${archetype.title} · ${getCollectorRunCode(stats)} · best streak ${stats.maxStreak} · ${stats.cashOuts} cash-outs`;
 }
 
-export function downloadClutchCard(
+export function downloadCollectorCard(
     stats: RunStats,
     tag?: string,
     documentRef: Document = document,
@@ -333,15 +333,15 @@ export function downloadClutchCard(
     triggerDownload(createCardCanvas(stats, tag, documentRef, vehicle), documentRef);
 }
 
-export async function shareClutchCard(
+export async function shareCollectorCard(
     stats: RunStats,
     tag?: string,
     documentRef: Document = document,
-    navigatorRef: ClutchCardShareNavigator = navigator,
+    navigatorRef: CollectorCardShareNavigator = navigator,
     vehicle: VehicleType = "car"
-): Promise<ClutchCardShareResult> {
+): Promise<CollectorCardShareResult> {
     const canvas = createCardCanvas(stats, tag, documentRef, vehicle);
-    const text = createClutchCardCaption(stats, tag, vehicle);
+    const text = createCollectorCardCaption(stats, tag, vehicle);
     const FileConstructor = (documentRef.defaultView as (Window & typeof globalThis) | null)?.File ?? globalThis.File;
 
     if (navigatorRef.share && FileConstructor) {

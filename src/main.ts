@@ -1,7 +1,7 @@
-import { GrayboxAudio } from "./audio";
+import { StratosAudio } from "./audio";
 import { syncAudioToggle } from "./audioToggle";
 import { mountBoothMonitor } from "./boothMonitor";
-import { SkylineClutchGraybox } from "./highwayGame";
+import { StratosRedlineGame } from "./highwayGame";
 
 if (new URLSearchParams(window.location.search).get("board") === "1") {
     document.body.dataset.view = "board";
@@ -52,8 +52,8 @@ if (new URLSearchParams(window.location.search).get("board") === "1") {
         resetBoardBtn: document.getElementById("resetBoardBtn") as HTMLButtonElement,
     };
 
-    const audio = new GrayboxAudio();
-    const game = new SkylineClutchGraybox(canvas, cashOutBtn, audio, boothUI);
+    const audio = new StratosAudio();
+    const game = new StratosRedlineGame(canvas, cashOutBtn, audio, boothUI);
 
     const updateMuteButton = () => {
         syncAudioToggle(muteBtn, audio.isMuted(), audio.isSuspended());

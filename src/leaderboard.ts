@@ -6,9 +6,12 @@ export interface LeaderboardEntry {
     createdAt: number;
 }
 
-export const LEADERBOARD_STORAGE_KEY = "skyline_clutch_leaderboard_v1";
-export const DAILY_RUNS_STORAGE_KEY = "skyline_clutch_daily_runs_v1";
-export const RACER_COUNTER_STORAGE_KEY = "skyline_clutch_racer_counter_v1";
+export const LEADERBOARD_STORAGE_KEY = "stratos_redline_leaderboard_v1";
+export const DAILY_RUNS_STORAGE_KEY = "stratos_redline_daily_runs_v1";
+export const RACER_COUNTER_STORAGE_KEY = "stratos_redline_racer_counter_v1";
+const LEGACY_LEADERBOARD_STORAGE_KEY = "skyline_clutch_leaderboard_v1";
+const LEGACY_DAILY_RUNS_STORAGE_KEY = "skyline_clutch_daily_runs_v1";
+const LEGACY_RACER_COUNTER_STORAGE_KEY = "skyline_clutch_racer_counter_v1";
 export const IN_GAME_LEADERBOARD_LIMIT = 8;
 export const MONITOR_LEADERBOARD_LIMIT = 12;
 const MAX_STORED_ENTRIES = MONITOR_LEADERBOARD_LIMIT;
@@ -94,6 +97,23 @@ function makeId(): string {
     return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
 }
 
+function readMigratedItem(storage: Storage, key: string, legacyKey: string): string | null {
+    const current = storage.getItem(key);
+    if (current !== null) {
+        return current;
+    }
+    const legacy = storage.getItem(legacyKey);
+    if (legacy !== null) {
+        try {
+            storage.setItem(key, legacy);
+        } catch {
+            // Keep reading legacy data even if persistence is unavailable.
+        }
+        return legacy;
+    }
+    return null;
+}
+
 export function getLeaderboard(limit = IN_GAME_LEADERBOARD_LIMIT): LeaderboardEntry[] {
     const safeLimit = Math.max(1, Math.min(MAX_STORED_ENTRIES, Math.floor(limit)));
     const storage = getStorage();
@@ -102,7 +122,7 @@ export function getLeaderboard(limit = IN_GAME_LEADERBOARD_LIMIT): LeaderboardEn
     }
 
     try {
-        const stored = storage.getItem(LEADERBOARD_STORAGE_KEY);
+        const stored = readMigratedItem(storage, LEADERBOARD_STORAGE_KEY, LEGACY_LEADERBOARD_STORAGE_KEY);
         if (stored === null) {
             const seeded = createSeedEntries();
             try {
@@ -125,7 +145,8 @@ export function getDailyRuns(now = new Date()): LeaderboardEntry[] {
     }
     try {
         const todayKey = now.toDateString();
-        return parseEntries(storage.getItem(DAILY_RUNS_STORAGE_KEY), MAX_DAILY_RUNS)
+        const stored = readMigratedItem(storage, DAILY_RUNS_STORAGE_KEY, LEGACY_DAILY_RUNS_STORAGE_KEY);
+        return parseEntries(stored, MAX_DAILY_RUNS)
             .filter((entry) => new Date(entry.createdAt).toDateString() === todayKey);
     } catch {
         return [];
@@ -190,7 +211,7 @@ export function allocateBoothCallsign(): string {
     const entries = [...getLeaderboard(MAX_STORED_ENTRIES), ...getDailyRuns()];
     let storedCounter = 0;
     try {
-        const stored = storage?.getItem(RACER_COUNTER_STORAGE_KEY);
+        const stored = storage ? readMigratedItem(storage, RACER_COUNTER_STORAGE_KEY, LEGACY_RACER_COUNTER_STORAGE_KEY) : null;
         storedCounter = stored ? Math.max(0, Number.parseInt(stored, 10) || 0) : 0;
     } catch {
         storedCounter = 0;
