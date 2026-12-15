@@ -696,40 +696,122 @@ function drawHud(
     const urgentFinish = state.timeRemaining > 0 && state.timeRemaining <= 8 && state.pendingPoints > 0;
 
     if (compact) {
-        const margin = 14;
-        const gap = 7;
-        const width = (WIDTH - margin * 2 - gap * 4) / 5;
         const scale = unitScale;
-        const y = 12 * scale;
-        const meters = [
-            { label: "STAGE", value: `${state.stage} / 3`, color: stageAccent },
-            { label: "TIME", value: `${state.timeRemaining.toFixed(1)}s`, color: urgentFinish ? "#ff536d" : state.timeRemaining <= 10 ? "#ffbd55" : WHITE },
-            { label: "BANKED", value: String(state.totalScore), color: WHITE },
-            { label: "AT-RISK", value: String(state.pendingPoints), color: urgentFinish ? "#ffd166" : state.pendingPoints > 0 ? "#70f3d0" : "#9fb2c8" },
-            { label: "MULT", value: `${multiplier}x`, color: multiplierAccent },
-        ];
+        const topY = 58 * scale;
+        const rowH = 52 * scale;
+        const margin = 12 * scale;
+        const clockW = 116 * scale;
+        const sideW = Math.min(114 * scale, (WIDTH - clockW - margin * 2 - 16 * scale) / 2);
+        const kmh = getDisplayKmh(state.speed, state.streak);
+        const clockAccent = urgentFinish ? "#ff536d" : state.timeRemaining <= 10 ? "#ffbd55" : stageAccent;
+        const riskColor = urgentFinish ? "#ffd166" : state.pendingPoints > 0 ? "#70f3d0" : "#8ba4bd";
+
+        // Top-Left Stage + Live KM/H Pill
         ctx.save();
-        ctx.globalAlpha = 0.45 + Math.min(1, state.streak / 8) * 0.3;
+        drawSkewPlate(ctx, margin, topY, sideW, rowH, 6 * scale, "rgba(7, 17, 30, 0.78)", stageAccent, 1.3 * scale);
         ctx.fillStyle = stageAccent;
-        ctx.fillRect(margin - 6, y - 9 * scale, WIDTH - margin * 2 + 12, Math.max(1, scale));
+        ctx.fillRect(margin + 5 * scale, topY + 6 * scale, 3 * scale, rowH - 12 * scale);
+        ctx.fillStyle = "#9fb8d0";
+        ctx.font = `italic 800 ${10 * scale}px ${FONT_RACE}`;
+        ctx.fillText(`STAGE ${state.stage}/3`, margin + 14 * scale, topY + 18 * scale, sideW - 20 * scale);
+        ctx.fillStyle = WHITE;
+        ctx.font = `400 ${17 * scale}px ${FONT_DISPLAY}`;
+        ctx.fillText(`${kmh}`, margin + 14 * scale, topY + 41 * scale, sideW - 44 * scale);
+        ctx.fillStyle = "#8fb3cf";
+        ctx.font = `700 ${8.5 * scale}px ${FONT_DATA}`;
+        ctx.fillText("KM/H", margin + sideW - 30 * scale, topY + 40 * scale);
         ctx.restore();
-        meters.forEach((meter, index) => {
-            const x = margin + index * (width + gap);
-            if (index > 0) {
-                ctx.fillStyle = "rgba(157, 193, 221, 0.28)";
-                ctx.fillRect(x - gap / 2, y + 3 * scale, 1 * scale, 47 * scale);
-            }
-            ctx.fillStyle = meter.color;
-            ctx.fillRect(x + 10 * scale, y - 7 * scale, Math.min(30 * scale, width * 0.38), 2 * scale);
-            ctx.fillStyle = "#9fb2c8";
-            ctx.font = `800 ${13 * scale}px ${FONT_RACE}`;
-            ctx.fillText(meter.label, x + 10, y + 23 * scale, width - 18);
-            ctx.fillStyle = meter.color;
-            const baseValueSize = 20 * scale;
-            const valueSize = Math.min(baseValueSize, (width - 18) / (meter.value.length * 0.62));
-            ctx.font = `700 ${valueSize}px ${FONT_DATA}`;
-            ctx.fillText(meter.value, x + 10, y + 53 * scale, width - 18);
-        });
+
+        // Top-Center Oversized Arcade Race Clock
+        ctx.save();
+        drawSkewPlate(ctx, WIDTH / 2 - clockW / 2, topY - 2 * scale, clockW, rowH + 4 * scale, 6 * scale, "rgba(7, 17, 30, 0.86)", clockAccent, 1.8 * scale);
+        ctx.textAlign = "center";
+        ctx.fillStyle = urgentFinish ? "#ff9aa9" : "#8fb3cf";
+        ctx.font = `italic 800 ${9.5 * scale}px ${FONT_RACE}`;
+        ctx.fillText("TIME", WIDTH / 2 + 2 * scale, topY + 12 * scale);
+        ctx.fillStyle = urgentFinish ? "#ff536d" : state.timeRemaining <= 10 ? "#ffd166" : WHITE;
+        ctx.shadowColor = clockAccent;
+        ctx.shadowBlur = (urgentFinish ? 12 : 6) * scale;
+        ctx.font = `400 ${26 * scale}px ${FONT_DISPLAY}`;
+        ctx.fillText(`${state.timeRemaining.toFixed(1)}`, WIDTH / 2 + 2 * scale, topY + 42 * scale);
+        ctx.shadowBlur = 0;
+        ctx.textAlign = "left";
+        ctx.restore();
+
+        // Top-Right Vault Score Pill
+        ctx.save();
+        const rightX = WIDTH - margin - sideW;
+        drawSkewPlate(ctx, rightX, topY, sideW, rowH, 6 * scale, "rgba(7, 17, 30, 0.78)", "rgba(84, 212, 255, 0.6)", 1.3 * scale);
+        ctx.textAlign = "right";
+        ctx.fillStyle = "#9fb8d0";
+        ctx.font = `italic 800 ${10 * scale}px ${FONT_RACE}`;
+        ctx.fillText("VAULT", WIDTH - margin - 12 * scale, topY + 18 * scale);
+        ctx.fillStyle = WHITE;
+        ctx.font = `400 ${19 * scale}px ${FONT_DISPLAY}`;
+        ctx.fillText(String(state.totalScore), WIDTH - margin - 12 * scale, topY + 42 * scale, sideW - 22 * scale);
+        ctx.textAlign = "left";
+        ctx.restore();
+
+        // Compact Floating At-Risk + Multiplier Reactor Strip
+        ctx.save();
+        const pillW = Math.min(248 * scale, WIDTH - margin * 2);
+        const pillH = 34 * scale;
+        const pillX = (WIDTH - pillW) / 2;
+        const pillY = topY + rowH + 8 * scale;
+        drawSkewPlate(
+            ctx,
+            pillX,
+            pillY,
+            pillW,
+            pillH,
+            6 * scale,
+            "rgba(7, 17, 30, 0.76)",
+            state.pendingPoints > 0 ? riskColor : "rgba(130, 165, 195, 0.3)",
+            1.2 * scale
+        );
+        ctx.fillStyle = "#8fb3cf";
+        ctx.font = `italic 800 ${10 * scale}px ${FONT_RACE}`;
+        ctx.fillText("AT-RISK", pillX + 16 * scale, pillY + 21 * scale);
+        ctx.fillStyle = riskColor;
+        ctx.shadowColor = riskColor;
+        ctx.shadowBlur = state.pendingPoints > 0 ? 8 * scale : 0;
+        ctx.font = `400 ${18 * scale}px ${FONT_DISPLAY}`;
+        ctx.fillText(String(state.pendingPoints), pillX + 74 * scale, pillY + 23 * scale, pillW * 0.44);
+        ctx.shadowBlur = 0;
+
+        ctx.textAlign = "right";
+        ctx.fillStyle = multiplierAccent;
+        ctx.shadowColor = multiplierAccent;
+        ctx.shadowBlur = multiplier >= 3 ? 8 * scale : 0;
+        ctx.font = `400 ${18 * scale}px ${FONT_DISPLAY}`;
+        ctx.fillText(`${multiplier}x`, pillX + pillW - 14 * scale, pillY + 23 * scale);
+        ctx.shadowBlur = 0;
+        ctx.textAlign = "left";
+
+        // Multiplier heat bar along bottom edge of reactor strip
+        const barW = pillW - 28 * scale;
+        ctx.fillStyle = "rgba(159, 184, 208, 0.18)";
+        ctx.fillRect(pillX + 14 * scale, pillY + pillH - 4 * scale, barW, 2.5 * scale);
+        ctx.fillStyle = multiplierAccent;
+        ctx.fillRect(pillX + 14 * scale, pillY + pillH - 4 * scale, barW * Math.min(1, state.streak / 8), 2.5 * scale);
+        ctx.restore();
+
+        // Subtle translucent edge steer chevrons (non-blocking touch cue)
+        ctx.save();
+        const chevronY = height * 0.68;
+        ctx.strokeStyle = "rgba(186, 224, 248, 0.22)";
+        ctx.lineWidth = 2.2 * scale;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.beginPath();
+        ctx.moveTo(26 * scale, chevronY - 12 * scale);
+        ctx.lineTo(16 * scale, chevronY);
+        ctx.lineTo(26 * scale, chevronY + 12 * scale);
+        ctx.moveTo(WIDTH - 26 * scale, chevronY - 12 * scale);
+        ctx.lineTo(WIDTH - 16 * scale, chevronY);
+        ctx.lineTo(WIDTH - 26 * scale, chevronY + 12 * scale);
+        ctx.stroke();
+        ctx.restore();
         return;
     }
 

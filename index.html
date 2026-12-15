@@ -2,8 +2,11 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#060d18" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="description" content="STRATOS REDLINE — Ride the Redline, Bank Before Wipeout. Zero-dependency 2.5D arcade highway booth racer with GT SUPERCAR & APEX SUPERBIKE, offline dual-monitor Top-12 arena broadcast, and collectible PNG cards." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="STRATOS REDLINE — Cloud9 × JetBrains Arcade Booth Racer" />
@@ -32,6 +35,17 @@
                 <a class="booth-monitor-link" href="?board=1" target="_blank" rel="noopener">
                     <span>BOOTH MONITOR ↗</span>
                 </a>
+                <button id="mobileBoardBtn" type="button" aria-label="Open Top 8 leaderboard" title="Top 8 leaderboard">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"></path>
+                        <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"></path>
+                        <path d="M4 22h16"></path>
+                        <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"></path>
+                        <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"></path>
+                        <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"></path>
+                    </svg>
+                    <span>TOP 8</span>
+                </button>
                 <button id="muteBtn" type="button" aria-pressed="false" aria-label="Mute audio" title="Mute audio">
                     <svg class="sound-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
@@ -140,7 +154,7 @@
                 </div>
 
                 <div class="result-actions">
-                    <button id="playAgainBtn" type="button"><span>RACE AGAIN [SPACE]</span></button>
+                    <button id="playAgainBtn" type="button"><span>RACE AGAIN <span class="keycap-inline">[SPACE]</span></span></button>
                     <button id="newRacerBtn" type="button"><span>NEW RACER</span></button>
                     <button id="shareCardBtn" type="button"><span>SHARE CARD</span></button>
                     <button id="downloadCardBtn" type="button"><span>DOWNLOAD PNG</span></button>
@@ -152,6 +166,7 @@
                 <div class="board-header">
                     <h2>BOOTH TOP 8</h2>
                     <span class="board-sub">OFFLINE LIVE GRID</span>
+                    <button id="closeBoardBtn" type="button" aria-label="Close leaderboard">✕</button>
                 </div>
 
                 <div class="tag-entry" hidden>

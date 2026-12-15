@@ -55,6 +55,8 @@ export interface BoothUI {
     shareCardBtn: HTMLButtonElement;
     shareStatus: HTMLElement;
     resetBoardBtn: HTMLButtonElement;
+    mobileBoardBtn?: HTMLButtonElement | null;
+    closeBoardBtn?: HTMLButtonElement | null;
 }
 
 interface TouchStart {
@@ -90,6 +92,7 @@ export class StratosRedlineGame {
     private runFallbackName = "";
     private selectedVehicle: VehicleType = "car";
     private lastWarningSecond = 0;
+    private mobileBoardOpen = false;
     public phase: GamePhase = "attract";
 
     constructor(canvas: HTMLCanvasElement, cashOutBtn: HTMLButtonElement, audio: StratosAudio, ui: BoothUI) {
@@ -419,6 +422,7 @@ export class StratosRedlineGame {
         this.savedEntryId = null;
         this.roundSummaryLogged = false;
         this.lastWarningSecond = 0;
+        this.mobileBoardOpen = false;
         this.touchStart = null;
         this.lastFrameTime = performance.now();
         this.ui.tagInput.value = this.currentPlayerName;
@@ -490,22 +494,51 @@ export class StratosRedlineGame {
         }
     }
 
+    private triggerHaptic(pattern: number | number[]): void {
+        try {
+            if (typeof navigator !== "undefined" && typeof navigator.vibrate === "function") {
+                navigator.vibrate(pattern);
+            }
+        } catch {
+            // Ignore environments where vibration is blocked or unsupported.
+        }
+    }
+
+    private setMobileBoardOpen(open: boolean): void {
+        const allowSheet = this.phase === "attract" || this.phase === "gameover";
+        this.mobileBoardOpen = allowSheet && open;
+        if (this.ui.overlay.dataset) {
+            this.ui.overlay.dataset.mobileBoard = this.mobileBoardOpen ? "open" : "closed";
+        }
+        if (this.ui.mobileBoardBtn) {
+            this.ui.mobileBoardBtn.setAttribute("aria-expanded", String(this.mobileBoardOpen));
+        }
+        if (this.mobileBoardOpen && this.phase === "gameover") {
+            this.noteGameoverActivity();
+        }
+    }
+
     private playEvent(event: HighwayEvent): void {
         if (event.type === "pickup") {
             this.audio.accentMusic("hit");
             this.audio.playHit(this.state.streak);
+            this.triggerHaptic(12);
         } else if (event.type === "nearMiss") {
             this.audio.accentMusic("nearMiss");
             this.audio.playNearMiss?.();
+            this.triggerHaptic([10, 18, 12]);
         } else if (event.type === "drain") {
             this.audio.accentMusic("drain");
             this.audio.playDrain();
+            this.triggerHaptic([32, 24, 32]);
         } else if (event.type === "wipeout") {
             this.audio.accentMusic("wipeout");
             this.audio.playChoke();
+            this.triggerHaptic(80);
         } else {
             this.audio.accentMusic("cashOut");
             this.audio.playCashOut();
+            this.triggerHaptic([16, 22, 26]);
         }
     }
 
@@ -568,6 +601,16 @@ export class StratosRedlineGame {
         this.ui.gameoverView.hidden = !isGameover;
         this.ui.leaderboardPanel.hidden = !isAttract && !isGameover;
         this.ui.tagEntry.hidden = !isGameover;
+        if (!isAttract && !isGameover) {
+            this.mobileBoardOpen = false;
+        }
+        if (this.ui.overlay.dataset) {
+            this.ui.overlay.dataset.mobileBoard = this.mobileBoardOpen ? "open" : "closed";
+        }
+        if (this.ui.mobileBoardBtn) {
+            this.ui.mobileBoardBtn.hidden = !isAttract && !isGameover;
+            this.ui.mobileBoardBtn.setAttribute("aria-expanded", String(this.mobileBoardOpen));
+        }
         this.resizeCanvas();
         this.syncCashOutUrgency();
         this.syncLaneButtons();
@@ -776,6 +819,10 @@ export class StratosRedlineGame {
         window.addEventListener("pointerdown", unlockOnGesture, { capture: true });
         window.addEventListener("keydown", (event: KeyboardEvent) => {
             unlockOnGesture();
+            if (event.key === "Escape" && this.mobileBoardOpen) {
+                this.setMobileBoardOpen(false);
+                return;
+            }
             const target = event.target as HTMLElement | null;
             if (target?.closest?.("input, button, textarea, select, [contenteditable='true']")) return;
             const key = event.key.toLowerCase();
@@ -845,6 +892,8 @@ export class StratosRedlineGame {
         this.ui.playAgainBtn.addEventListener("click", () => this.playAgain());
         this.ui.newRacerBtn?.addEventListener("click", () => this.newRacer());
         this.ui.resetBoardBtn.addEventListener("click", () => this.resetBoard());
+        this.ui.mobileBoardBtn?.addEventListener("click", () => this.setMobileBoardOpen(!this.mobileBoardOpen));
+        this.ui.closeBoardBtn?.addEventListener("click", () => this.setMobileBoardOpen(false));
         this.ui.downloadCardBtn.addEventListener("click", () => this.downloadCard());
         this.ui.shareCardBtn.addEventListener("click", () => { void this.shareCard(); });
         this.ui.startNameInput.addEventListener("input", () => {

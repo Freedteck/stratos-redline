@@ -86,6 +86,29 @@ function renderPodium(
     podiumEl.replaceChildren(...cards);
 }
 
+const RECENT_RUNS_LIMIT = 24;
+
+function createRecentRunChip(
+    documentRef: Document,
+    entry: LeaderboardEntry,
+    isClone: boolean
+): HTMLSpanElement {
+    const chip = documentRef.createElement("span");
+    chip.className = isClone ? "recent-run-chip is-clone" : "recent-run-chip";
+    if (isClone) {
+        chip.setAttribute?.("aria-hidden", "true");
+    } else {
+        chip.dataset.entryId = entry.id;
+    }
+    const avatar = documentRef.createElement("img");
+    avatar.className = "recent-run-avatar";
+    avatar.alt = "";
+    avatar.src = createRacerAvatarDataUrl(entry.tag);
+    const label = createCell(documentRef, "recent-run-text", `${entry.tag} · ${entry.score} (${entry.maxStreak}x)`);
+    chip.append(avatar, label);
+    return chip;
+}
+
 function renderRecentRuns(
     recentEl: HTMLElement,
     documentRef: Document,
@@ -94,25 +117,27 @@ function renderRecentRuns(
     const recent = [...dailyRuns]
         .filter((item) => !item.id.startsWith("seed-"))
         .sort((a, b) => b.createdAt - a.createdAt)
-        .slice(0, 5);
+        .slice(0, RECENT_RUNS_LIMIT);
     if (recent.length === 0) {
         const empty = createCell(documentRef, "recent-empty", "AWAITING FIRST LIVE BOOTH FINISH TODAY");
         recentEl.replaceChildren(empty);
         return;
     }
-    const chips = recent.map((entry) => {
-        const chip = documentRef.createElement("span");
-        chip.className = "recent-run-chip";
-        chip.dataset.entryId = entry.id;
-        const avatar = documentRef.createElement("img");
-        avatar.className = "recent-run-avatar";
-        avatar.alt = "";
-        avatar.src = createRacerAvatarDataUrl(entry.tag);
-        const label = createCell(documentRef, "recent-run-text", `${entry.tag} · ${entry.score} (${entry.maxStreak}x)`);
-        chip.append(avatar, label);
-        return chip;
-    });
-    recentEl.replaceChildren(...chips);
+    const track = documentRef.createElement("div");
+    const shouldMarquee = recent.length >= 2;
+    track.className = shouldMarquee ? "recent-runs-track is-marquee" : "recent-runs-track";
+    if (shouldMarquee && track.style?.setProperty) {
+        const durationSec = Math.max(14, Math.round(recent.length * 3.6));
+        track.style.setProperty("--ticker-duration", `${durationSec}s`);
+    }
+    const primaryChips = recent.map((entry) => createRecentRunChip(documentRef, entry, false));
+    if (shouldMarquee) {
+        const cloneChips = recent.map((entry) => createRecentRunChip(documentRef, entry, true));
+        track.append(...primaryChips, ...cloneChips);
+    } else {
+        track.append(...primaryChips);
+    }
+    recentEl.replaceChildren(track);
 }
 
 function renderEntries(

@@ -23,7 +23,11 @@ function makeElement(value = "") {
         value,
         style: {},
         dataset: {},
+        attributes: {},
         listeners: {},
+        setAttribute(name, val) {
+            this.attributes[name] = String(val);
+        },
         addEventListener(type, listener) {
             this.listeners[type] ??= [];
             this.listeners[type].push(listener);
@@ -123,6 +127,8 @@ function createController() {
         shareCardBtn: makeElement(),
         shareStatus: makeElement(),
         resetBoardBtn: makeElement(),
+        mobileBoardBtn: makeElement(),
+        closeBoardBtn: makeElement(),
     };
     ui.tagInput.closest = () => true;
     ui.startNameInput.closest = () => true;
@@ -745,6 +751,37 @@ test("runs live attract demo-bot, F1 5-light countdown progression, and Space re
         assert.equal(fixture.game.phase, "countdown");
     } finally {
         console.info = originalInfo;
+        fixture.restoreWindow();
+        fixture.restoreStorage();
+    }
+});
+
+test("toggles the mobile leaderboard sheet cleanly and auto-closes it when launching a run", () => {
+    const fixture = createController();
+    try {
+        fixture.activateWindow();
+        assert.equal(fixture.ui.overlay.dataset.mobileBoard, "closed");
+        assert.equal(fixture.ui.mobileBoardBtn.hidden, false);
+
+        fixture.ui.mobileBoardBtn.click();
+        assert.equal(fixture.ui.overlay.dataset.mobileBoard, "open");
+        assert.equal(fixture.ui.mobileBoardBtn.attributes["aria-expanded"], "true");
+
+        const keydown = fixture.windowListeners.keydown[0];
+        keydown({ key: "Escape", code: "Escape", target: null, preventDefault() {} });
+        assert.equal(fixture.ui.overlay.dataset.mobileBoard, "closed");
+
+        fixture.ui.mobileBoardBtn.click();
+        assert.equal(fixture.ui.overlay.dataset.mobileBoard, "open");
+        fixture.ui.closeBoardBtn.click();
+        assert.equal(fixture.ui.overlay.dataset.mobileBoard, "closed");
+
+        fixture.ui.mobileBoardBtn.click();
+        fixture.game.startRun();
+        assert.equal(fixture.game.phase, "countdown");
+        assert.equal(fixture.ui.overlay.dataset.mobileBoard, "closed");
+        assert.equal(fixture.ui.mobileBoardBtn.hidden, true);
+    } finally {
         fixture.restoreWindow();
         fixture.restoreStorage();
     }

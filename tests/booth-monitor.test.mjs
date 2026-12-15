@@ -5,12 +5,20 @@ const { mountBoothMonitor } = await import("../src/boothMonitor.ts");
 const { DAILY_RUNS_STORAGE_KEY, LEADERBOARD_STORAGE_KEY } = await import("../src/leaderboard.ts");
 
 function makeElement(tagName = "div") {
+    const props = {};
+    const attributes = {};
     return {
         tagName,
         hidden: false,
         className: "",
         textContent: "",
         dataset: {},
+        attributes,
+        style: {
+            setProperty(name, value) { props[name] = value; },
+            getPropertyValue(name) { return props[name] ?? ""; },
+        },
+        setAttribute(name, value) { attributes[name] = String(value); },
         children: [],
         append(...children) { this.children.push(...children); },
         replaceChildren(...children) { this.children = children; this.replaceCount = (this.replaceCount ?? 0) + 1; },
@@ -155,6 +163,43 @@ test("crowns today's fastest real driver from daily runs even when seeded top-ei
         assert.equal(fixture.elements.dailyLeaderTag.textContent, "RACER-01");
         assert.equal(fixture.elements.dailyLeaderScore.textContent, "60");
         assert.equal(fixture.elements.dailyLeaderLabel.textContent, "TODAY'S FASTEST DRIVER");
+        dispose();
+    } finally {
+        fixture.restoreStorage();
+    }
+});
+
+test("renders up to 24 recent runs in an auto-scrolling marquee track with seamless clones", () => {
+    const now = Date.now();
+    const fixture = createMonitorFixture([]);
+    fixture.elements.boothRecentRuns = makeElement("div");
+    try {
+        const runs = Array.from({ length: 10 }, (_, index) => ({
+            id: `recent-${index}`,
+            tag: `DRV-${index}`,
+            score: 500 + index * 100,
+            maxStreak: 3 + index,
+            createdAt: now - index * 1000,
+        }));
+        fixture.values.set(DAILY_RUNS_STORAGE_KEY, JSON.stringify(runs));
+        const dispose = mountBoothMonitor(fixture.documentRef, fixture.windowRef);
+
+        const track = fixture.elements.boothRecentRuns.children[0];
+        assert.equal(track.className, "recent-runs-track is-marquee");
+        assert.equal(track.children.length, 20);
+        assert.equal(track.children[0].dataset.entryId, "recent-0");
+        assert.equal(track.children[9].dataset.entryId, "recent-9");
+        assert.equal(track.children[10].className, "recent-run-chip is-clone");
+        assert.equal(track.children[10].attributes["aria-hidden"], "true");
+        assert.match(track.style.getPropertyValue("--ticker-duration"), /^\d+s$/);
+
+        // Single run should not duplicate into a marquee
+        fixture.values.set(DAILY_RUNS_STORAGE_KEY, JSON.stringify([runs[0]]));
+        fixture.listeners.storage({ key: DAILY_RUNS_STORAGE_KEY });
+        const singleTrack = fixture.elements.boothRecentRuns.children[0];
+        assert.equal(singleTrack.className, "recent-runs-track");
+        assert.equal(singleTrack.children.length, 1);
+
         dispose();
     } finally {
         fixture.restoreStorage();

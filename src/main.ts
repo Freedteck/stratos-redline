@@ -50,6 +50,8 @@ if (new URLSearchParams(window.location.search).get("board") === "1") {
         shareCardBtn: document.getElementById("shareCardBtn") as HTMLButtonElement,
         shareStatus: document.getElementById("shareStatus") as HTMLElement,
         resetBoardBtn: document.getElementById("resetBoardBtn") as HTMLButtonElement,
+        mobileBoardBtn: document.getElementById("mobileBoardBtn") as HTMLButtonElement | null,
+        closeBoardBtn: document.getElementById("closeBoardBtn") as HTMLButtonElement | null,
     };
 
     const audio = new StratosAudio();
