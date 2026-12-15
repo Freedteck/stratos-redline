@@ -1,4 +1,4 @@
-# STRATOS REDLINE — Junie Project Guidelines
+# STRATOS REDLINE: Junie Project Guidelines
 
 ## Mission & Category Constraints
 `STRATOS REDLINE` is a zero-dependency 2.5D three-lane arcade highway booth game built for **Cloud9 × JetBrains: Sky's the Limit (Category 3: Event Mini Game)**.
@@ -15,17 +15,17 @@ Every change must preserve four non-negotiable booth constraints:
    - Every highway wave in `spawnWave()` must leave at least one hazard-free lane and enforce consecutive safe-lane fairness (`0 <-> 2` jump guard) so runs are never decided by an unavoidable wall.
 
 ## Module Map
-- `src/config.ts` — Core round duration (`75s`) and speed ceiling (`320` -> `950`).
-- `src/highwayGeometry.ts` — Shared 2.5D perspective road projection, `VEHICLE_SPECS` (`GT SUPERCAR` vs. `APEX SUPERBIKE`), and front-bumper-to-chassis bounds.
-- `src/highway.ts` — Deterministic `1/60s` fixed-step simulation, attract AI autopilot, 3-stage multi-lane wave formations, vehicle-tuned steering/EMP drain (`-35%` car / `-50%` bike)/Near-Miss (`+25%` bike bonus), Wipeout (`0`), and manual `BANK TO VAULT` cash-out.
-- `src/highwayRenderer.ts` — Canvas stadium skyline, alternating rumble curbs, overhead light gantries, sculpted rear-3/4 `GT SUPERCAR` & leaning `APEX SUPERBIKE` (treaded rear tire, twin LED tail blades, clip-on handlebars/mirrors, avatar-tinted MotoGP rider helmet), skewed motorsport cockpit HUD (`KM/H`, RPM/Boost arc, Gear, Target Chaser), stage callouts, and final-8s Finish-Line alarm.
-- `src/audio.ts` & `src/audioToggle.ts` — Hybrid CC0 `.ogg` (`bgm-menu`, `bgm-race`, vehicle-pitched `engine-loop`, countdown/launch; 5 active assets) + low-pass filtered Web Audio road SFX routed through a shared `DynamicsCompressorNode` (`6:1` ratio), with `"CLICK FOR SOUND"` unlock indicator (`StratosAudio`).
-- `src/leaderboard.ts` & `src/boothMonitor.ts` — `localStorage` persisted Top 12 (`stratos_redline_leaderboard_v1`; in-game screens display Top 8, `?board=1` displays Top-3 podium + `#4–#12` challengers) + live daily feed (`stratos_redline_daily_runs_v1`) synced offline via `storage` events and `1s` polling (with one-time fallback migration from legacy keys).
-- `src/racerAvatar.ts`, `src/archetype.ts`, `src/collectorCard.ts` — Deterministic SVG/Canvas cyber-racer helmets, run archetypes, and `800×420` rarity-tiered Collector Card PNG export (`stratos-redline-card.png`) with vehicle class badge/watermark, local sponsor logos, and `navigator.share` social sharing.
-- `src/highwayGame.ts` (`StratosRedlineGame`), `src/main.ts`, `src/cabinet.css`, `index.html` — Booth state machine, live attract autopilot, pointer/touch/keyboard input routing, and desktop-first arcade cabinet UI.
+- `src/config.ts`: Core round duration (`75s`) and speed ceiling (`320` to `980`).
+- `src/highwayGeometry.ts`: Shared 2.5D perspective road projection, `VEHICLE_SPECS` (`GT SUPERCAR` vs. `APEX SUPERBIKE`), and front-bumper-to-chassis bounds.
+- `src/highway.ts`: Deterministic `1/60s` fixed-step simulation, attract AI autopilot, three-stage multi-lane wave formations, vehicle-tuned steering and EMP drain (`-35%` car, `-50%` bike), Near-Miss (`+25%` bike bonus), Wipeout (`0`), and manual `BANK TO VAULT` cash-out.
+- `src/highwayRenderer.ts`: Canvas stadium skyline, alternating rumble curbs, overhead light gantries, sculpted rear-3/4 `GT SUPERCAR` and leaning `APEX SUPERBIKE` (treaded rear tire, twin LED tail blades, clip-on handlebars and mirrors, avatar-tinted MotoGP rider helmet), skewed motorsport cockpit HUD (`KM/H`, RPM/Boost arc, Gear, Target Chaser), stage callouts, and final-eight-second Finish-Line alarm.
+- `src/audio.ts` and `src/audioToggle.ts`: Hybrid CC0 `.ogg` assets (`bgm-menu`, `bgm-race`, vehicle-pitched `engine-loop`, countdown and launch; five active assets), plus low-pass-filtered Web Audio road SFX routed through a shared `DynamicsCompressorNode` (`6:1` ratio) and the `"CLICK FOR SOUND"` unlock indicator (`StratosAudio`).
+- `src/leaderboard.ts` and `src/boothMonitor.ts`: `localStorage` Top 12 (`stratos_redline_leaderboard_v1`; Top 8 in-game and Top 12 on `?board=1`) plus the live daily feed (`stratos_redline_daily_runs_v1`), synced offline through `storage` events and one-second polling, with a one-time migration from legacy keys.
+- `src/racerAvatar.ts`, `src/archetype.ts`, and `src/collectorCard.ts`: Deterministic SVG/Canvas cyber-racer helmets, run archetypes, and `800×420` rarity-tiered Collector Card PNG export (`stratos-redline-card.png`) with vehicle class badge and watermark, local sponsor logos, and `navigator.share` support.
+- `src/highwayGame.ts` (`StratosRedlineGame`), `src/main.ts`, `src/cabinet.css`, and `index.html`: Booth state machine, live attract autopilot, pointer/touch/keyboard input routing, and desktop-first arcade cabinet UI.
 
 ## Verification Commands
 Always run all three checks before concluding any code change:
-- `npm test` — Runs the Node `--experimental-strip-types` automated test suite across simulation, vehicle hitboxes, near-misses, audio routing, leaderboard/Top-12 monitor sync, avatars, Collector Card export, and kiosk state transitions.
-- `npm run typecheck` — Strict TypeScript verification (`tsc --noEmit`).
-- `npm run build` — Production Vite bundle verification into `dist/`.
+- `npm test`: Runs the Node `--experimental-strip-types` test suite across simulation, vehicle hitboxes, near-misses, audio routing, leaderboard and monitor sync, avatars, Collector Card export, and kiosk state transitions.
+- `npm run typecheck`: Strict TypeScript verification (`tsc --noEmit`).
+- `npm run build`: Production Vite bundle verification into `dist/`.

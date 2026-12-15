@@ -1,45 +1,35 @@
-# AI-Powered Workflow Story: Building STRATOS REDLINE with IntelliJ IDEA & Junie
+# Building STRATOS REDLINE with IntelliJ IDEA and Junie
 
-> **Submission Case Study — Bonus Award: Best AI-Powered Workflow Story**  
-> **IDE & Agent Stack**: JetBrains **IntelliJ IDEA** + **Junie** Autonomous Coding Agent + Node.js Native Type-Stripping Test Runner + Headless Chrome DevTools Inspection
+> Case study for the Best AI-Powered Workflow Story award.
+> Tools: IntelliJ IDEA, Junie, Node.js tests, and Chrome DevTools.
 
----
+## Start with the booth experience
 
-## 1. Starting From Gameplay Feel, Not Scaffolding
+I wanted a game people could understand while waiting in line. The core choice is simple: collect points, build a multiplier, then decide when to bank before a wipeout takes the stack. That became STRATOS REDLINE, a three-lane highway racer with a 75-second run and two vehicle choices.
 
-Live esports booth games succeed or fail in the first ten seconds: players walking past a Cloud9 × JetBrains booth need an immediately readable mechanic that makes friends standing behind them shout *"Bank it now!"*
+I used Junie in IntelliJ IDEA to explore and implement ideas, but kept the product decisions in my hands. I started by testing the scoring loop, then built the highway, vehicle controls, and visuals around it. The game does not depend on a framework, a server, or an internet connection to run at the booth.
 
-Instead of starting with heavy 3D libraries or UI frameworks, we used **Junie** inside **IntelliJ IDEA** to prototype the core **greed-vs-cash-out loop** as a minimal 1D prototype first (`GAME_CONFIG` + fair overlap forgiveness + round telemetry). Once the risk-reward math felt tense—stacking unbanked points up to an `8x` streak multiplier while knowing a single mistake wipes the stack—we directed Junie to pivot the entire presentation into a **zero-dependency 2.5D three-lane perspective highway racer** (`src/highway.ts`, `src/highwayGeometry.ts`, `src/highwayRenderer.ts`).
+## Decisions that changed the game
 
----
+- **Make it feel like an arcade cabinet.** Early screens looked too much like a dashboard. I removed unnecessary boxes and generic-looking readouts, then focused the layout on the road, the cars, and the risk of losing an unbanked stack. The cabinet now has an attract driver, a five-light start sequence, and a compact racing HUD.
+- **Make collisions match what players see.** Pickups and hazards once registered near the rear of the vehicle. I moved projection and vehicle bounds into `src/highwayGeometry.ts`, then used that shared geometry for drawing and swept collision checks. The GT car and the superbike keep different hitbox widths and handling trade-offs.
+- **Make the road easier to read.** A friend said hazards seemed to appear too late and lane changes felt abrupt. I adjusted the road perspective to show more of the approach, balanced the road taper, made distant hazards easier to see, and changed lane movement so it accelerates and settles instead of snapping. The car now steers into turns, and the bike leans with its movement.
+- **Keep the booth usable offline.** The fonts, logos, and music are bundled locally. Road sounds are synthesized with Web Audio. The `?board=1` monitor reads the current heat from local storage and shows the driver, vehicle, stage, bank risk, vault score, and remaining time without requiring a server.
+- **Keep the final stage tense, not punishing.** After feedback that the last stage could use a little more speed, I raised its ceiling from `950` to `980`, about a 3% increase. The 75-second round and the first two stages stayed the same.
+- **Leave out features that distract from the race.** I considered a replay ghost and a head-to-head challenge, then removed them. They would add systems to explain and maintain without improving the main decision: when to bank.
 
-## 2. Human-in-the-Loop Creative Pushback (Where Human Judgment Led the Agent)
+## Check the less obvious booth problems
 
-Treating Junie as an engineering partner rather than a one-shot prompt generator meant pushing back aggressively whenever an iteration looked like "AI dashboard UI" instead of an arcade racing cabinet:
+I also reviewed the game as if visitors were arriving one after another, not as if one person were testing it at a desk. That review led to separate daily-run storage so a seeded leaderboard cannot hide a new player's score, a fresh callsign for the next visitor, and a clear final-eight-second warning before unbanked points are lost. The highway waves keep a safe lane, and adjacent waves avoid forcing a jump from the far-left lane to the far-right lane or back.
 
-1. **Killing "Dashboard Boxes" for Broadcast Racing Craft**  
-   Early UI passes wrapped every HUD stat, leaderboard list, and stage banner in dark rectangular cards and rendered canvas readouts in generic `ui-monospace`. Through iterative visual critiques—and a competitive audit that prompted locking in the distinct **`STRATOS REDLINE`** brand to eliminate title collisions—we built a desktop-first arcade cabinet with a live 60fps attract demo-bot, F1 5-light start gantry, skewed motorsport cockpit HUD (`KM/H`, RPM/Boost tachometer, target chaser), alternating arcade rumble curbs, overhead gantries, and locally bundled `Russo One` + `Barlow Condensed` + `JetBrains Mono` typography.
-2. **Fixing Rear-Edge Hitbox Lag & Multi-Vehicle Fairness With Shared Perspective Math**  
-   In an early 2.5D highway build, pickups and hazards triggered near the car's rear axle because collision checks compared center depth scalars rather than rendered screen geometry. We tasked Junie with extracting a shared projection module (`src/highwayGeometry.ts`) and implementing **16-sample + 12-step binary-searched swept bounding-box detection** from the vehicle's front nose (`-50px`) across smooth lane transitions—later extending the exact same single source of truth (`VEHICLE_SPECS`) to balance **`GT SUPERCAR`** (`49px` armored chassis, `-35%` EMP drain) against **`APEX SUPERBIKE`** (`34px` leaning rear-3/4 racing motorcycle with treaded rear tire, twin LED tail blades, clip-on handlebars/mirrors, and avatar-tinted rider helmet, `+25%` Near-Miss bonus, `-50%` EMP drain).
-3. **Hybrid CC0 + Low-Pass Filtered Web Audio With Dynamics Compression**  
-   External CDN audio risks venue Wi-Fi dropouts and YouTube Content ID strikes. We bundled `5` verified `CC0 1.0 Public Domain` `.ogg` files (`public/audio/`)—menu & race loops, a vehicle-pitched revving engine loop (`0.90x–1.45x` car / `1.02x–1.52x` bike) routed through a warm low-pass `BiquadFilterNode`, and start-gantry cues—and replaced harsh `2.2–2.4 kHz` collision clips with clean low-pass filtered Web Audio synthesis, all leveled through a shared `DynamicsCompressorNode` (`-14 dB` threshold, `6:1` ratio) with a `"CLICK FOR SOUND"` unlock cue.
+The monitor has a live heat view while someone is racing, then returns to the standings after the run. The same-browser storage design keeps the two screens in sync offline. I have checked the flow in a browser, but a real booth test with unfamiliar players is still needed to confirm that the controls and risk display are obvious from a distance.
 
----
+## Test and review
 
-## 3. Adversarial Booth Self-Audit Before Shipping
+I used the Node test suite to check collision timing, lane fairness, vehicle differences, audio routing, card sharing, leaderboard updates, and the kiosk handoff. I also checked the cabinet and monitor at desktop and mobile sizes with Chrome DevTools.
 
-Rather than stopping once the happy path worked, we prompted Junie in **read-only audit mode** to Tear Down our own repo against real convention-floor conditions (no venue Wi-Fi, back-to-back strangers walking up mid-countdown, OS font differences, and first-time player psychology).
+The project checks are:
 
-That adversarial audit caught four subtle booth-killers before a single judge touched the build:
-- **Seeded Pace-Setter Lockout & Capacity on `?board=1`**: Pre-seeded all-time scores previously prevented lower first-try human runs from appearing under *"Today's Fastest Driver"* on the overhead monitor. We split persistence into `stratos_redline_leaderboard_v1` (Top 8 in-game, expanded to **Top 12** `#1–#3` podium + `#4–#12` challengers on `?board=1`) + `stratos_redline_daily_runs_v1` (live session feed) so **every real human run updates `?board=1` immediately**.
-- **Visitor Identity Bleed**: If Player A walked away during the `25s` gameover summary and Player B hit replay, Player B inherited Player A's callsign. Adding a dedicated `NEW RACER` handoff button and resetting `Restart Run` outside active play guarantees clean `RACER-##` rotation.
-- **Late-Stage Wave Density & Near-Miss Juice**: Stages 2 and 3 originally spawned single-lane entities. Refactoring `spawnWave()` into guaranteed-winnable 2-hazard roadblocks with threaded Energy Core gaps—paired with a **`CLOSE +points` Near-Miss graze bonus**—transformed late-game weaving.
-- **Checkered-Flag Clarity**: Losing unbanked points at `0.0s` surprised first-time drivers, so we added an unmistakable final-`8s` visual/audio **`BANK NOW!`** alarm and pulsing urgent **`BANK TO VAULT`** button state.
-
----
-
-## 4. Deterministic Test & Browser Verification Loop
-
-Every iteration with Junie closed with fast, deterministic verification:
-- **Zero-Transpile TypeScript Unit & Integration Tests (`npm test`)**: Using Node's `--experimental-strip-types` runner and module resolution hooks across 8 test suites (`tests/*.test.mjs`), Junie validated swept collision timing, multi-lane wave navigability, Web Audio compressor graphs, `navigator.share` cancellation/clipboard fallbacks, deterministic SVG/Canvas helmet avatars, and `?board=1` real-time storage sync in under 1 second.
-- **Headless Viewport & Layout Audits**: Using Chrome DevTools CLI automation at desktop (`1440×900`) and mobile portrait (`375×812`) resolutions, we verified zero horizontal overflow, aligned CSS Grid leaderboard columns, 44px+ touch targets, and `prefers-reduced-motion` compliance.
+- `npm test`
+- `npm run typecheck`
+- `npm run build`

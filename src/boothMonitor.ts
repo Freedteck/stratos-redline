@@ -148,7 +148,7 @@ function renderEntries(
     now: Date
 ): void {
     const dailyLeader = pickDailyLeader(entries, dailyRuns, now);
-    ui.dailyLeaderTag.textContent = dailyLeader?.tag ?? "—";
+    ui.dailyLeaderTag.textContent = dailyLeader?.tag ?? "-";
     ui.dailyLeaderAvatar.hidden = !dailyLeader;
     if (dailyLeader) ui.dailyLeaderAvatar.src = createRacerAvatarDataUrl(dailyLeader.tag);
     ui.dailyLeaderScore.textContent = dailyLeader ? String(dailyLeader.score) : "0";

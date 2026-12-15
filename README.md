@@ -1,6 +1,6 @@
 # STRATOS REDLINE
 
-**Ride the Redline · Bank Before Wipeout — a zero-dependency 2.5D three-lane arcade booth racer built for the Cloud9 × JetBrains "Sky's the Limit" Hackathon (`Category 3: Event Mini Game`).**
+**Ride the Redline · Bank Before Wipeout. A zero-dependency 2.5D three-lane arcade booth racer built for the Cloud9 × JetBrains "Sky's the Limit" Hackathon (`Category 3: Event Mini Game`).**
 
 - **Play Live (Player Cabinet):** https://stratos-redline.vercel.app/
 - **Live Arena Monitor (Second Screen):** https://stratos-redline.vercel.app/?board=1
@@ -12,9 +12,9 @@ Every 75-second run is a live nerve test between **greed and discipline**: pick 
 
 ## Why It Works on a Live Cloud9 × JetBrains Event Floor
 
-- **Live 60fps Arcade Attract Cabinet & Zero-Friction Vehicle Toggle**: The start screen runs a deterministic AI demo driver weaving through oncoming traffic on the live 2.5D highway with two-tone rumble curbs, overhead light gantries, and a bold `STRATOS REDLINE` marquee + `F1` 5-light start gantry (`3..2..1..GO!`). Switch between **`GT SUPERCAR`** (armored `49px` chassis, `-35%` EMP drain) and **`APEX SUPERBIKE`** (agile `34px` leaning rear-3/4 racing motorcycle with treaded rear tire, twin red LED tail blades, clip-on handlebars/mirrors, and avatar-tinted MotoGP rider helmet, `+25%` Near-Miss bonus, `-50%` EMP drain) right in the launch dock—live on the attract highway—with zero extra screens.
+- **Attract Screen and Vehicle Choice**: The start screen runs a deterministic AI driver on the 2.5D highway, with rumble curbs, overhead gantries, a `STRATOS REDLINE` marquee, and an F1-style five-light start sequence. Choose the **`GT SUPERCAR`** (armored `49px` chassis, `-35%` EMP drain) or **`APEX SUPERBIKE`** (leaning `34px` motorcycle, `+25%` Near-Miss bonus, `-50%` EMP drain) from the launch dock while the attract race is running.
 - **True Motorsport Cockpit HUD**: Skewed corner telemetry plates (`STAGE`, top-center arcade `TIME` clock, `VAULT SCORE` with live `BEAT #N` target chaser, `AT-RISK STACK` + `MULT` reactor, and a digital `KM/H` speedometer + curved RPM/Boost tachometer + Gear indicator).
-- **Dual-Screen Live Arena Broadcast (`?board=1`) — Zero Wi-Fi Needed**: Open the game on the player station and open `?board=1` in a second window dragged to an overhead HDMI TV. Displays an elevated **Top-3 Podium**, **`#4–#12` challengers (Top 12)**, **Today's Fastest Driver**, and a live **Recent Runs** ticker—powered by `localStorage` `storage` events + `1s` offline polling across `stratos_redline_leaderboard_v1` (in-game screens show Top 8; `?board=1` shows Top 12) and Today's Live Runs (`stratos_redline_daily_runs_v1`).
+- **Dual-Screen Live Arena Broadcast, No Wi-Fi Needed**: Open the game on the player station and `?board=1` in a second window on the overhead TV. The monitor shows the Top-3 podium, `#4–#12` challengers, today's fastest driver, and recent runs. During a race, it shows the current driver, vehicle, stage, unbanked stack, vault score, and time remaining. It returns to the standings after the run. Both screens sync through `localStorage` and work offline.
 - **Frictionless Multi-Visitor Kiosk Handoff**:
   - Auto-generates unique callsigns (`RACER-01`, `RACER-02`, …) with optional `1–12` character custom Driver Callsigns before or after a run.
   - **`RACE AGAIN [SPACE]`** lets the same driver run an instant rematch; **`NEW RACER`** (or the automatic `25s` inactivity timer) resets cleanly to `attract` with the next callsign ready.
@@ -28,7 +28,7 @@ Every 75-second run is a live nerve test between **greed and discipline**: pick 
 
 | Action | Desktop (Keyboard / Mouse) | Mobile / Touch (`<= 768px`) |
 | :--- | :--- | :--- |
-| **Launch Run** | `Space`, `Enter`, or click **LAUNCH RUN** | Tap **LAUNCH RUN** |
+| **Start Race** | `Space`, `Enter`, or click **START RACE** | Tap **START RACE** |
 | **Select Vehicle** | Click **`GT CAR`** or **`SUPERBIKE`** in launch dock | Tap **`GT CAR`** or **`SUPERBIKE`** |
 | **Steer Lanes** | `A` / `D`, `←` / `→`, or click Left / Center / Right lane | Tap **`◀ LEFT`** / **`RIGHT ▶`**, tap lane, or swipe |
 | **Bank to Vault** | `Space`, `Shift`, `E`, `Right-Click`, or **BANK TO VAULT** | Tap prominent **`BANK TO VAULT`** button |
@@ -40,9 +40,9 @@ Every 75-second run is a live nerve test between **greed and discipline**: pick 
 
 ## 3 Escalating Stages (`75.0s` Total)
 
-1. **`0–25s` · STAGE 1: STRATOS RUSH** — `320` base speed (`160+ KM/H`), twin core lines (`100` pts base), introductory EMP Strip splits.
-2. **`25–50s` · STAGE 2: SHIFT & WEAVE** — `620` speed (`260+ KM/H`), `2`-lane Chicane Gates & Double EMP walls with `150`-pt Nitro Cores threaded through the safe lane.
-3. **`50–75s` · STAGE 3: FINAL OVERDRIVE** — `950` max speed (`380+ KM/H`), Overdrive Gauntlets (`225`-pt cores), Near-Miss graze opportunities, and an urgent final-`8s` checkered-flag **`BANK NOW!`** alarm before the `0.0s` flag.
+1. **`0–25s` · STAGE 1: STRATOS RUSH**: `320` base speed (`160+ KM/H`), twin core lines (`100` pts base), and introductory EMP Strip splits.
+2. **`25–50s` · STAGE 2: SHIFT & WEAVE**: `620` speed (`260+ KM/H`), `2`-lane Chicane Gates, and Double EMP walls with `150`-pt Nitro Cores threaded through the safe lane.
+3. **`50–75s` · STAGE 3: FINAL OVERDRIVE**: `980` max speed (`390+ KM/H`), Overdrive Gauntlets (`225`-pt cores), Near-Miss graze opportunities, and a final-eight-second checkered-flag **`BANK NOW!`** alarm before the `0.0s` flag.
 
 ---
 

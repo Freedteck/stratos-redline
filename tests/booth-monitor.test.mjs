@@ -154,7 +154,7 @@ test("crowns today's fastest real driver from daily runs even when seeded top-ei
     const fixture = createMonitorFixture(seeded);
     try {
         const dispose = mountBoothMonitor(fixture.documentRef, fixture.windowRef);
-        assert.equal(fixture.elements.dailyLeaderTag.textContent, "—");
+        assert.equal(fixture.elements.dailyLeaderTag.textContent, "-");
         assert.equal(fixture.elements.dailyLeaderStreak.textContent, "NO RUNS LOGGED TODAY");
 
         const firstHuman = { id: "human-1", tag: "RACER-01", score: 60, maxStreak: 2, createdAt: now };

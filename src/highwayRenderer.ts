@@ -1043,7 +1043,7 @@ export function renderHighway(
         ctx.font = `400 ${compact ? 15 * unitScale : 21}px ${FONT_DISPLAY}`;
         ctx.textAlign = "center";
         ctx.fillText(
-            `FINISH IN ${Math.ceil(state.timeRemaining)}s — BANK ${state.pendingPoints} NOW!`,
+            `FINISH IN ${Math.ceil(state.timeRemaining)}s. BANK ${state.pendingPoints} NOW!`,
             centerX,
             centerY + 2 * unitScale,
             WIDTH - 32 * unitScale

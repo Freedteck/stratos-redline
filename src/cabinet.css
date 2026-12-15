@@ -1976,7 +1976,7 @@ body[data-view="board"] > .stage {
         box-shadow: 0 8px 28px rgba(112, 243, 208, 0.42);
     }
 
-    /* Native Mobile Single-Screen Podium (Gameover — Zero Scroll) */
+    /* Native Mobile Single-Screen Podium (Gameover, Zero Scroll) */
     .game-overlay[data-phase="gameover"] {
         background: radial-gradient(ellipse at 50% 18%, rgba(11, 29, 52, 0.92), rgba(4, 10, 20, 0.97) 72%);
     }

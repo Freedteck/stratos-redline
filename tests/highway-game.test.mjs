@@ -712,7 +712,7 @@ test("renders near-miss callouts and triggers final-8s finish-line cash-out alar
         assert.equal(fixture.cashOutBtn.dataset.urgent, "true");
         assert.ok(fixture.audioEvents.includes("finish-warning"));
         assert.ok(fixture.calls.some(([kind, text]) =>
-            kind === "fillText" && /FINISH IN 5s — BANK 450 NOW!/.test(text)
+            kind === "fillText" && /FINISH IN 5s\. BANK 450 NOW!/.test(text)
         ));
     } finally {
         fixture.restoreWindow();

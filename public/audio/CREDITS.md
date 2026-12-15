@@ -1,6 +1,6 @@
-# STRATOS REDLINE — Audio Credits & CC0 Provenance
+# STRATOS REDLINE: Audio Credits and CC0 Provenance
 
-Every audio file bundled in `public/audio/` is dedicated to the public domain under **CC0 1.0 Universal (`CC0-1.0`)** — 100% offline-bundled and safe for live event booths, commercial builds, and YouTube / Twitch broadcast demos without Content ID copyright claims.
+Every audio file bundled in `public/audio/` is dedicated to the public domain under **CC0 1.0 Universal (`CC0-1.0`)**. The files are bundled locally for offline booth use, commercial builds, and YouTube or Twitch demos.
 
 ## Music Loops (`public/audio/bgm-*.ogg`)
 | File | Usage | Original Work | Author | Upstream Source | License |

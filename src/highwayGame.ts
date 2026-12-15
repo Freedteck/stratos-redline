@@ -705,7 +705,7 @@ export class StratosRedlineGame {
             this.ui.saveScoreBtn.disabled = false;
             this.ui.saveScoreBtn.hidden = false;
             this.ui.saveScoreBtn.textContent = "RETRY SAVE";
-            this.ui.leaderboardStatus.textContent = "COULD NOT SAVE — CHECK LOCAL STORAGE";
+            this.ui.leaderboardStatus.textContent = "COULD NOT SAVE. CHECK LOCAL STORAGE";
         }
     }
 
@@ -726,7 +726,7 @@ export class StratosRedlineGame {
                 this.refreshLeaderboard();
                 this.ui.leaderboardStatus.textContent = "LOCAL BOARD CLEARED · READY FOR RACER-01";
             } catch {
-                this.ui.leaderboardStatus.textContent = "COULD NOT CLEAR — CHECK LOCAL STORAGE";
+                this.ui.leaderboardStatus.textContent = "COULD NOT CLEAR. CHECK LOCAL STORAGE";
             }
             this.clearResetConfirmation();
             return;

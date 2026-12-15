@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "license": "MIT",
-  "description": "STRATOS REDLINE — 2.5D three-lane arcade booth racer built for the Cloud9 x JetBrains Sky's the Limit Hackathon (Category 3: Event Mini Game).",
+  "description": "STRATOS REDLINE: 2.5D three-lane arcade booth racer built for the Cloud9 x JetBrains Sky's the Limit Hackathon (Category 3: Event Mini Game).",
   "type": "module",
   "scripts": {
     "dev": "vite",
