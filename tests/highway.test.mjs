@@ -12,11 +12,23 @@ registerHooks({
 });
 
 const { GAME_CONFIG } = await import("../src/config.ts");
-const { HighwaySimulation } = await import("../src/highway.ts");
-const { projectCar, VEHICLE_SPECS } = await import("../src/highwayGeometry.ts");
+const { getWorldTravelRate, HighwaySimulation } = await import("../src/highway.ts");
+const { CAR_DEPTH, projectCar, projectEntity, VEHICLE_SPECS, worldDepthForScreenDepth } = await import("../src/highwayGeometry.ts");
 
-function addEntity(game, type, lane = 1, depth = 0.59) {
+function addEntity(game, type, lane = 1, depth = worldDepthForScreenDepth(CAR_DEPTH)) {
     game.state.entities.push({ id: 1000 + game.state.entities.length, type, lane, depth, value: 100 });
+}
+
+function depthBeforeFrontContact(type, height = 540) {
+    const car = projectCar(1, height);
+    let low = 0;
+    let high = 1;
+    for (let iteration = 0; iteration < 40; iteration++) {
+        const depth = (low + high) / 2;
+        if (projectEntity(type, 1, depth, height).bottom < car.top) low = depth;
+        else high = depth;
+    }
+    return low;
 }
 
 test("runs for 75 seconds with stage transitions at 25 and 50 seconds", () => {
@@ -33,6 +45,7 @@ test("runs for 75 seconds with stage transitions at 25 and 50 seconds", () => {
     game.step(25);
     assert.equal(game.state.timeRemaining, 25);
     assert.equal(game.state.stage, 3);
+    assert.equal(GAME_CONFIG.maxSpeed, 980);
     assert.equal(game.state.speed, GAME_CONFIG.maxSpeed);
     assert.equal(game.state.transitionText, "STAGE 3: FINAL OVERDRIVE");
 
@@ -75,27 +88,27 @@ test("uses visual car overlap for pickup collision and misses a separated lane",
 
 test("collects pickups at first front-bumper overlap rather than at the car center depth", () => {
     const game = new HighwaySimulation();
-    addEntity(game, "core", 1, 0.38);
+    addEntity(game, "core", 1, depthBeforeFrontContact("core") - getWorldTravelRate(GAME_CONFIG.baseSpeed) * 0.08);
     game.step(0.15);
 
     assert.equal(game.state.pendingPoints, 100);
     assert.equal(game.state.hits, 1);
     const [event] = game.drainEvents();
     assert.equal(event.type, "pickup");
-    assert.ok(event.contact.y < 172 + 0.6 * (540 - 172));
+    assert.ok(event.contact.y < projectCar(1, 540).y);
 });
 
 test("all entity types collide on their perspective bounds and only once", () => {
     for (const type of ["core", "drain", "wipeout"]) {
         const game = new HighwaySimulation();
         game.state.pendingPoints = 500;
-        addEntity(game, type, 1, 0.38);
+        addEntity(game, type, 1, depthBeforeFrontContact(type) - getWorldTravelRate(GAME_CONFIG.baseSpeed) * 0.08);
         game.step(0.25);
 
         const events = game.drainEvents();
         assert.equal(events.length, 1, `${type} should emit one contact event`);
         assert.equal(events[0].type, type === "core" ? "pickup" : type);
-        assert.ok(events[0].contact.y < 172 + 0.6 * (540 - 172));
+        assert.ok(events[0].contact.y < projectCar(1, 540).y);
         if (type === "drain") assert.equal(events[0].lostPoints, 175);
         if (type === "wipeout") assert.equal(events[0].lostPoints, 500);
     }
@@ -103,9 +116,9 @@ test("all entity types collide on their perspective bounds and only once", () =>
 
 test("uses the smoothly moving car position to resolve lane-transition contacts", () => {
     const game = new HighwaySimulation();
-    addEntity(game, "core", 1, 0.405);
+    addEntity(game, "core", 1, depthBeforeFrontContact("core") - getWorldTravelRate(GAME_CONFIG.baseSpeed) * 0.08);
     game.setLane(0);
-    game.step(0.03);
+    game.step(0.15);
 
     assert.equal(game.state.hits, 1);
     assert.equal(game.state.pendingPoints, 100);
@@ -113,12 +126,12 @@ test("uses the smoothly moving car position to resolve lane-transition contacts"
 
 test("scales the same front-to-body collision window to tall mobile canvases", () => {
     const game = new HighwaySimulation();
-    addEntity(game, "core", 1, 0.38);
+    addEntity(game, "core", 1, depthBeforeFrontContact("core", 1115) - getWorldTravelRate(GAME_CONFIG.baseSpeed) * 0.08);
     game.step(0.45, 1115);
 
     assert.equal(game.state.hits, 1);
     const [event] = game.drainEvents();
-    assert.ok(event.contact.y < 172 / 540 * 1115 + 0.6 * (1115 - 172 / 540 * 1115));
+    assert.ok(event.contact.y < projectCar(1, 1115).y);
 });
 
 test("drain hazards cut the GT Supercar stack by thirty-five percent and step down the streak", () => {
@@ -190,7 +203,7 @@ test("generates navigable multi-lane formations in stages 2 and 3", () => {
 test("awards multiplier-scaled near-miss bonus once when grazing an adjacent hazard", () => {
     const graze = new HighwaySimulation();
     graze.state.streak = 4; // 3x multiplier
-    addEntity(graze, "wipeout", 0, 0.56);
+    addEntity(graze, "wipeout", 0, worldDepthForScreenDepth(CAR_DEPTH - 0.06));
     graze.step(0.45);
     assert.equal(graze.state.nearMisses, 1);
     assert.equal(graze.state.pendingPoints, 120);
@@ -202,7 +215,7 @@ test("awards multiplier-scaled near-miss bonus once when grazing an adjacent haz
     const distant = new HighwaySimulation();
     distant.setLane(2);
     distant.state.carPosition = 2;
-    addEntity(distant, "wipeout", 0, 0.56);
+    addEntity(distant, "wipeout", 0, worldDepthForScreenDepth(CAR_DEPTH - 0.06));
     distant.step(0.45);
     assert.equal(distant.state.nearMisses, 0);
     assert.equal(distant.state.pendingPoints, 0);
@@ -259,7 +272,7 @@ test("GT Supercar vs. Apex Superbike enforce aligned hitboxes, EMP drain modifie
     carEdge.state.carPosition = 0.34;
     carEdge.state.lane = 0.34;
     carEdge.state.pendingPoints = 200;
-    addEntity(carEdge, "wipeout", 0, 0.59);
+    addEntity(carEdge, "wipeout", 0, worldDepthForScreenDepth(CAR_DEPTH));
     carEdge.step(0.05);
     assert.equal(carEdge.state.chokes, 1, "GT Supercar 49px halfWidth should contact edge hazard");
 
@@ -268,21 +281,21 @@ test("GT Supercar vs. Apex Superbike enforce aligned hitboxes, EMP drain modifie
     bikeEdge.state.carPosition = 0.34;
     bikeEdge.state.lane = 0.34;
     bikeEdge.state.pendingPoints = 200;
-    addEntity(bikeEdge, "wipeout", 0, 0.59);
+    addEntity(bikeEdge, "wipeout", 0, worldDepthForScreenDepth(CAR_DEPTH));
     bikeEdge.step(0.05);
     assert.equal(bikeEdge.state.chokes, 0, "Apex Superbike 34px halfWidth should clear the exact same edge hazard");
 
     // EMP Strip drain modifier: Car -35% vs. Bike -50%
     const carDrain = new HighwaySimulation();
     carDrain.state.pendingPoints = 400;
-    addEntity(carDrain, "drain", 1, 0.59);
+    addEntity(carDrain, "drain", 1, worldDepthForScreenDepth(CAR_DEPTH));
     carDrain.step(0.05);
     assert.equal(carDrain.state.pendingPoints, 260);
 
     const bikeDrain = new HighwaySimulation();
     bikeDrain.setVehicle("bike");
     bikeDrain.state.pendingPoints = 400;
-    addEntity(bikeDrain, "drain", 1, 0.59);
+    addEntity(bikeDrain, "drain", 1, worldDepthForScreenDepth(CAR_DEPTH));
     bikeDrain.step(0.05);
     assert.equal(bikeDrain.state.pendingPoints, 200);
 
@@ -290,7 +303,7 @@ test("GT Supercar vs. Apex Superbike enforce aligned hitboxes, EMP drain modifie
     const bikeGraze = new HighwaySimulation();
     bikeGraze.setVehicle("bike");
     bikeGraze.state.streak = 4; // 3x multiplier
-    addEntity(bikeGraze, "wipeout", 0, 0.56);
+    addEntity(bikeGraze, "wipeout", 0, worldDepthForScreenDepth(CAR_DEPTH - 0.06));
     bikeGraze.step(0.45);
     assert.equal(bikeGraze.state.nearMisses, 1);
     assert.equal(bikeGraze.state.pendingPoints, 150);

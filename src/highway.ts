@@ -1,5 +1,5 @@
 import { GAME_CONFIG } from "./config";
-import { boundsOverlap, CAR_DEPTH, projectCar, projectEntity, VEHICLE_SPECS, type VehicleType } from "./highwayGeometry";
+import { boundsOverlap, CAR_DEPTH, perspectiveDepth, projectCar, projectEntity, VEHICLE_SPECS, type VehicleType } from "./highwayGeometry";
 
 export type HighwayEntityType = "core" | "drain" | "wipeout";
 export type HighwayStage = 1 | 2 | 3;
@@ -38,6 +38,7 @@ export interface HighwayState {
     cashOuts: number;
     lane: number;
     carPosition: number;
+    lateralVelocity: number;
     steering: number;
     vehicle: VehicleType;
     speed: number;
@@ -48,6 +49,9 @@ export interface HighwayState {
     transitionRemaining: number;
     shake: number;
     bankingFlash: number;
+    lastBankedPoints: number;
+    wipeoutFlash: number;
+    lastWipedPoints: number;
 }
 
 export const HIGHWAY_STAGE_NAMES: Record<HighwayStage, string> = {
@@ -56,11 +60,15 @@ export const HIGHWAY_STAGE_NAMES: Record<HighwayStage, string> = {
     3: "FINAL OVERDRIVE",
 };
 
+export function getWorldTravelRate(speed: number): number {
+    return (140 + speed * 0.42) / 1000;
+}
+
 export function computeAttractSteering(state: HighwayState): { targetLane: number; shouldCashOut: boolean } {
     const scores = [0, 1, 2].map((lane) => -Math.abs(lane - state.lane) * 6 - (lane === 1 ? 0 : 2));
     for (const entity of state.entities) {
-        if (entity.depth < 0.06 || entity.depth > 0.68) continue;
-        const urgency = 0.45 + Math.max(0, entity.depth) * 2.25;
+        if (entity.depth < 0.05 || entity.depth > 0.93) continue;
+        const urgency = 0.35 + perspectiveDepth(entity.depth) * 2.4;
         if (entity.type === "wipeout") {
             scores[entity.lane] -= 1500 * urgency;
         } else if (entity.type === "drain") {
@@ -70,7 +78,7 @@ export function computeAttractSteering(state: HighwayState): { targetLane: numbe
         }
     }
     for (const entity of state.entities) {
-        if (entity.type === "core" || entity.depth < 0.22 || entity.depth > 0.64) continue;
+        if (entity.type === "core" || entity.depth < 0.42 || entity.depth > 0.89) continue;
         for (const lane of [0, 1, 2]) {
             if (Math.abs(lane - entity.lane) === 1 && scores[lane] > -200) {
                 scores[lane] += 42;
@@ -131,6 +139,7 @@ export class HighwaySimulation {
             cashOuts: 0,
             lane: 1,
             carPosition: 1,
+            lateralVelocity: 0,
             steering: 0,
             vehicle: this.vehicle,
             speed: STAGE_SPEEDS[1],
@@ -141,6 +150,9 @@ export class HighwaySimulation {
             transitionRemaining: 0,
             shake: 0,
             bankingFlash: 0,
+            lastBankedPoints: 0,
+            wipeoutFlash: 0,
+            lastWipedPoints: 0,
         };
     }
 
@@ -160,7 +172,6 @@ export class HighwaySimulation {
 
     public setLane(lane: number): void {
         const nextLane = Math.max(0, Math.min(2, Math.round(lane)));
-        this.state.steering = Math.sign(nextLane - this.state.lane);
         this.state.lane = nextLane;
     }
 
@@ -177,7 +188,9 @@ export class HighwaySimulation {
         this.state.pendingPoints = 0;
         this.state.streak = 0;
         this.state.cashOuts += 1;
-        this.state.bankingFlash = 0.65;
+        this.state.bankingFlash = 0.95;
+        this.state.lastBankedPoints = banked;
+        this.state.wipeoutFlash = 0;
         this.events.push({ type: "cashOut", points: banked });
         return banked;
     }
@@ -211,14 +224,35 @@ export class HighwaySimulation {
         }
 
         this.state.speed = STAGE_SPEEDS[this.state.stage];
-        this.state.roadOffset = (this.state.roadOffset + this.state.speed * dt) % 1200;
+        const travelRate = getWorldTravelRate(this.state.speed);
+        this.state.roadOffset = (this.state.roadOffset + travelRate * dt) % 1000;
         this.state.transitionRemaining = Math.max(0, this.state.transitionRemaining - dt);
         this.state.bankingFlash = Math.max(0, this.state.bankingFlash - dt);
+        this.state.wipeoutFlash = Math.max(0, this.state.wipeoutFlash - dt);
         const spec = VEHICLE_SPECS[this.state.vehicle];
         const previousCarPosition = this.state.carPosition;
         const difference = this.state.lane - this.state.carPosition;
-        this.state.carPosition += difference * Math.min(1, dt * spec.steerRate);
-        this.state.steering = Math.max(-1, Math.min(1, difference * 3.2));
+        const maxLateralSpeed = this.state.vehicle === "bike" ? 7.8 : 6.0;
+        const maxLateralAccel = this.state.vehicle === "bike" ? 62 : 44;
+        const responseGain = this.state.vehicle === "bike" ? 18 : 14.5;
+        const desiredVelocity = Math.max(-maxLateralSpeed, Math.min(maxLateralSpeed, difference * responseGain));
+        const maxDeltaVelocity = maxLateralAccel * dt;
+        const velocityDelta = Math.max(
+            -maxDeltaVelocity,
+            Math.min(maxDeltaVelocity, desiredVelocity - this.state.lateralVelocity)
+        );
+        this.state.lateralVelocity += velocityDelta;
+        this.state.carPosition += this.state.lateralVelocity * dt;
+        if (Math.abs(this.state.lane - this.state.carPosition) < 0.002 && Math.abs(this.state.lateralVelocity) < 0.05) {
+            this.state.carPosition = this.state.lane;
+            this.state.lateralVelocity = 0;
+        }
+        const leadTurn = Math.max(-1, Math.min(1, difference * 2.4));
+        const targetSteering = Math.max(
+            -1,
+            Math.min(1, (this.state.lateralVelocity / maxLateralSpeed) * 0.74 + leadTurn * 0.26)
+        );
+        this.state.steering += (targetSteering - this.state.steering) * Math.min(1, dt * 20);
         const nextCarPosition = this.state.carPosition;
 
         this.spawnElapsed += dt;
@@ -230,7 +264,7 @@ export class HighwaySimulation {
 
         this.state.entities.forEach((entity) => {
             const previousDepth = entity.depth;
-            entity.depth += this.state.speed / 1100 * dt;
+            entity.depth += travelRate * dt;
             const contact = this.findContact(entity, previousDepth, entity.depth, previousCarPosition, nextCarPosition, height);
             if (contact) {
                 this.resolveCollision(entity, contact);
@@ -476,6 +510,9 @@ export class HighwaySimulation {
         this.state.pendingPoints = 0;
         this.state.streak = 0;
         this.state.shake = Math.max(this.state.shake, 12);
+        this.state.wipeoutFlash = lostPoints > 0 ? 1.05 : 0.75;
+        this.state.lastWipedPoints = lostPoints;
+        this.state.bankingFlash = 0;
         this.events.push({ type: "wipeout", lane: entity.lane, lostPoints, contact });
     }
 

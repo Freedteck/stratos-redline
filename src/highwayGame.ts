@@ -4,11 +4,14 @@ import { downloadCollectorCard, renderCollectorCard, shareCollectorCard, type Co
 import {
     allocateBoothCallsign,
     clearLeaderboard,
+    clearLiveHeat,
     getLeaderboard,
     recordScore,
     sanitizeRacerName,
     updateScoreTag,
+    writeLiveHeat,
     type LeaderboardEntry,
+    type LiveHeatStatus,
 } from "./leaderboard";
 import { computeAttractSteering, HighwaySimulation, type HighwayEvent, type HighwayState } from "./highway";
 import { VEHICLE_SPECS, type VehicleType } from "./highwayGeometry";
@@ -93,6 +96,7 @@ export class StratosRedlineGame {
     private selectedVehicle: VehicleType = "car";
     private lastWarningSecond = 0;
     private mobileBoardOpen = false;
+    private liveHeatElapsed = 0;
     public phase: GamePhase = "attract";
 
     constructor(canvas: HTMLCanvasElement, cashOutBtn: HTMLButtonElement, audio: StratosAudio, ui: BoothUI) {
@@ -181,8 +185,12 @@ export class StratosRedlineGame {
             this.simulation.step(elapsed, this.logicalHeight);
             this.audio.updateMusic(this.state.stage);
             this.audio.updateEngine?.(this.state.speed, this.state.streak, this.state.steering, this.selectedVehicle);
-            this.processEvents();
+            const forceHeatSync = this.processEvents();
             this.syncCashOutUrgency();
+            this.liveHeatElapsed += elapsed;
+            if (forceHeatSync || this.liveHeatElapsed >= 0.25) {
+                this.publishLiveHeat();
+            }
             if (this.state.timeRemaining > 0 && this.state.timeRemaining <= 5 && this.state.pendingPoints > 0) {
                 const wholeSecond = Math.ceil(this.state.timeRemaining);
                 if (wholeSecond !== this.lastWarningSecond) {
@@ -247,6 +255,54 @@ export class StratosRedlineGame {
         return null;
     }
 
+    private getMultiplier(streak: number): number {
+        if (streak >= 8) return 8;
+        if (streak >= 6) return 5;
+        if (streak >= 4) return 3;
+        if (streak >= 2) return 2;
+        return 1;
+    }
+
+    private publishLiveHeat(): void {
+        if (this.phase !== "countdown" && this.phase !== "playing") {
+            clearLiveHeat();
+            return;
+        }
+        this.liveHeatElapsed = 0;
+        const multiplier = this.getMultiplier(this.state.streak);
+        let status: LiveHeatStatus = "safe";
+        let eventPoints = 0;
+        if (this.phase === "countdown") {
+            status = "countdown";
+        } else if ((this.state.wipeoutFlash ?? 0) > 0) {
+            status = "wiped";
+            eventPoints = this.state.lastWipedPoints ?? 0;
+        } else if (this.state.bankingFlash > 0 && (this.state.lastBankedPoints ?? 0) > 0) {
+            status = "banked";
+            eventPoints = this.state.lastBankedPoints ?? 0;
+        } else if (
+            this.state.pendingPoints > 0 &&
+            (multiplier >= 8 || (this.state.timeRemaining > 0 && this.state.timeRemaining <= 8))
+        ) {
+            status = "bank-or-bust";
+        } else if (this.state.pendingPoints > 0) {
+            status = "at-risk";
+        }
+        writeLiveHeat({
+            tag: this.currentPlayerName || this.runFallbackName || "RACER",
+            vehicle: this.selectedVehicle,
+            phase: this.phase,
+            stage: this.state.stage,
+            totalScore: this.state.totalScore,
+            pendingPoints: this.state.pendingPoints,
+            multiplier,
+            timeRemaining: this.state.timeRemaining,
+            status,
+            eventPoints,
+            updatedAt: Date.now(),
+        });
+    }
+
     public render(nowSec: number): void {
         if (this.phase === "attract") {
             renderHighway(
@@ -275,6 +331,7 @@ export class StratosRedlineGame {
 
     public reset(): void {
         this.activateMenuAudio();
+        clearLiveHeat();
         this.currentPlayerName = allocateBoothCallsign();
         this.runFallbackName = this.currentPlayerName;
         this.ui.startNameInput.value = this.currentPlayerName;
@@ -335,8 +392,11 @@ export class StratosRedlineGame {
         if (this.phase !== "playing" || this.state.timeRemaining <= 0) {
             return;
         }
-        this.simulation.cashOut();
+        const banked = this.simulation.cashOut();
         this.processEvents();
+        if (banked > 0) {
+            this.publishLiveHeat();
+        }
         this.syncUi();
     }
 
@@ -409,6 +469,7 @@ export class StratosRedlineGame {
             this.ui.countdownView.dataset.lights = "1";
         }
         this.audio.playCountdown();
+        this.publishLiveHeat();
         this.syncUi();
     }
 
@@ -431,6 +492,7 @@ export class StratosRedlineGame {
         this.ui.saveScoreBtn.disabled = false;
         this.ui.saveScoreBtn.hidden = true;
         this.ui.saveScoreBtn.textContent = "RETRY SAVE";
+        this.liveHeatElapsed = 0;
         this.clearResetConfirmation();
     }
 
@@ -461,15 +523,20 @@ export class StratosRedlineGame {
             this.audio.updateEngine?.(this.state.speed, this.state.streak, this.state.steering, this.selectedVehicle);
             this.processEvents();
             this.syncCashOutUrgency();
+            this.publishLiveHeat();
             if (this.state.timeRemaining <= 0) {
                 this.finishRound();
             }
         }
     }
 
-    private processEvents(): void {
+    private processEvents(): boolean {
+        let urgentSync = false;
         this.simulation.drainEvents().forEach((event) => {
             this.playEvent(event);
+            if (event.type === "wipeout" || event.type === "cashOut") {
+                urgentSync = true;
+            }
             if (event.type !== "cashOut") {
                 this.contactEffects.push({
                     type: event.type,
@@ -481,6 +548,7 @@ export class StratosRedlineGame {
                 });
             }
         });
+        return urgentSync;
     }
 
     private updateContactEffects(dt: number): void {
@@ -547,6 +615,7 @@ export class StratosRedlineGame {
             return;
         }
         this.roundSummaryLogged = true;
+        clearLiveHeat();
         this.activateMenuAudio();
         console.info({
             finalScore: this.state.totalScore,

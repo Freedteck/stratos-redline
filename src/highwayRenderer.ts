@@ -8,6 +8,7 @@ import {
     HIGHWAY_WIDTH,
     VEHICLE_SPECS,
     getRoadTop,
+    perspectiveDepth,
     projectCar,
     projectEntity,
     roadWidthAt,
@@ -148,62 +149,66 @@ function drawStadium(
 ): void {
     const accent = getStageAccent(state.stage);
     const streakGlow = Math.min(1, state.streak / 8);
-    ctx.fillStyle = "#0b1b2c";
+    const skyGrad = ctx.createLinearGradient(0, 0, 0, roadTop);
+    skyGrad.addColorStop(0, "#06101d");
+    skyGrad.addColorStop(0.68, "#0c2036");
+    skyGrad.addColorStop(1, "#153452");
+    ctx.fillStyle = skyGrad;
     ctx.fillRect(0, 0, WIDTH, height);
-    ctx.fillStyle = "#112a40";
-    ctx.fillRect(0, roadTop * 0.73, WIDTH, roadTop * 0.27);
-    ctx.fillStyle = "#18344b";
-    ctx.fillRect(0, roadTop * 0.83, WIDTH, roadTop * 0.17);
 
-    ctx.fillStyle = "#081522";
-    for (let i = 0; i < 17; i++) {
-        const x = i * 61 - 8;
-        const buildingWidth = (26 + (i * 13) % 25) * unitScale;
-        const buildingHeight = (15 + (i * 17) % 28) * unitScale;
-        const y = roadTop * 0.91 - buildingHeight;
+    ctx.fillStyle = "#081523";
+    for (let i = 0; i < 19; i++) {
+        const x = i * 54 - 10;
+        const buildingWidth = (24 + (i * 13) % 24) * unitScale;
+        const buildingHeight = (12 + (i * 17) % 24) * unitScale;
+        const y = roadTop * 0.92 - buildingHeight;
         ctx.fillRect(x, y, buildingWidth, buildingHeight);
-        ctx.fillStyle = i % 3 === 0 ? "rgba(0, 174, 239, 0.5)" : "rgba(197, 232, 249, 0.3)";
+        ctx.fillStyle = i % 3 === 0 ? "rgba(0, 174, 239, 0.46)" : "rgba(197, 232, 249, 0.26)";
         for (let windowRow = 0; windowRow < 3; windowRow++) {
-            ctx.fillRect(x + 5 * unitScale, y + (4 + windowRow * 7) * unitScale, 2 * unitScale, 2 * unitScale);
-            ctx.fillRect(x + 13 * unitScale, y + (4 + windowRow * 7) * unitScale, 2 * unitScale, 2 * unitScale);
+            ctx.fillRect(x + 5 * unitScale, y + (3 + windowRow * 6) * unitScale, 2 * unitScale, 2 * unitScale);
+            ctx.fillRect(x + 12 * unitScale, y + (3 + windowRow * 6) * unitScale, 2 * unitScale, 2 * unitScale);
         }
-        ctx.fillStyle = "#081522";
+        ctx.fillStyle = "#081523";
     }
-    ctx.fillStyle = "#10263a";
-    ctx.fillRect(0, roadTop * 0.91, WIDTH, roadTop * 0.09);
-    ctx.strokeStyle = "rgba(93, 186, 220, 0.4)";
-    ctx.lineWidth = 2 * unitScale;
+
+    ctx.fillStyle = "#0d2236";
+    ctx.fillRect(0, roadTop * 0.92, WIDTH, roadTop * 0.08);
+    ctx.strokeStyle = "rgba(93, 186, 220, 0.34)";
+    ctx.lineWidth = 1.8 * unitScale;
     ctx.beginPath();
-    ctx.moveTo(0, roadTop * 0.78);
-    ctx.lineTo(WIDTH * 0.2, roadTop * 0.7);
-    ctx.lineTo(WIDTH * 0.5, roadTop * 0.67);
-    ctx.lineTo(WIDTH * 0.8, roadTop * 0.7);
-    ctx.lineTo(WIDTH, roadTop * 0.78);
+    ctx.moveTo(0, roadTop * 0.82);
+    ctx.lineTo(WIDTH * 0.22, roadTop * 0.72);
+    ctx.lineTo(WIDTH * 0.5, roadTop * 0.68);
+    ctx.lineTo(WIDTH * 0.78, roadTop * 0.72);
+    ctx.lineTo(WIDTH, roadTop * 0.82);
     ctx.stroke();
 
     for (let side = 0; side < 2; side++) {
-        const xStart = side === 0 ? 0 : WIDTH - 206;
+        const xStart = side === 0 ? 18 : WIDTH - 224;
         for (let i = 0; i < 13; i++) {
             const light = (i + Math.floor(nowSec * 5)) % 4 === 0;
             ctx.fillStyle = light ? (streakGlow > 0.65 ? WHITE : accent) : (i % 3 === 0 ? "#1680a7" : "#37627b");
             ctx.fillRect(
                 xStart + i * 16 * unitScale,
-                roadTop * (0.87 + (i % 2) * 0.025),
-                5 * unitScale,
-                3 * unitScale
+                roadTop * (0.86 + (i % 2) * 0.025),
+                4.5 * unitScale,
+                2.5 * unitScale
             );
         }
     }
 
-    ctx.globalAlpha = 0.14 + streakGlow * 0.18;
+    // Horizon atmospheric bloom so the highway emerges smoothly out of the vanishing horizon
+    const horizonBloom = ctx.createLinearGradient(0, roadTop - 16 * unitScale, 0, roadTop + 22 * unitScale);
+    horizonBloom.addColorStop(0, "rgba(0, 174, 239, 0)");
+    horizonBloom.addColorStop(0.52, state.stage >= 3 ? "rgba(255, 189, 85, 0.22)" : "rgba(84, 212, 255, 0.24)");
+    horizonBloom.addColorStop(1, "rgba(0, 174, 239, 0)");
+    ctx.fillStyle = horizonBloom;
+    ctx.fillRect(0, roadTop - 16 * unitScale, WIDTH, 38 * unitScale);
+
+    ctx.globalAlpha = 0.22 + streakGlow * 0.2;
     ctx.fillStyle = accent;
-    ctx.fillRect(0, roadTop * 0.985, WIDTH, (2 + streakGlow * 2.5) * unitScale);
+    ctx.fillRect(0, roadTop - 1.5 * unitScale, WIDTH, (2 + streakGlow * 2) * unitScale);
     ctx.globalAlpha = 1;
-    ctx.fillStyle = "rgba(180, 214, 238, 0.72)";
-    ctx.font = `800 ${10.5 * unitScale}px ${FONT_RACE}`;
-    ctx.textAlign = "center";
-    ctx.fillText("STRATOS REDLINE ARENA  //  CLOUD9 × JETBRAINS", WIDTH / 2, roadTop * 0.78);
-    ctx.textAlign = "left";
 }
 
 function drawRoad(
@@ -218,12 +223,18 @@ function drawRoad(
     const roadLength = height - roadTop;
     const topLeft = (WIDTH - roadWidthAt(0)) / 2;
     const bottomLeft = (WIDTH - roadWidthAt(1)) / 2;
+    const scroll = state.roadOffset;
+
+    const asphaltGrad = ctx.createLinearGradient(0, roadTop, 0, height);
+    asphaltGrad.addColorStop(0, "#0b1624");
+    asphaltGrad.addColorStop(0.35, "#112033");
+    asphaltGrad.addColorStop(1, "#0c1726");
     drawPolygon(ctx, [
         [topLeft, roadTop],
         [WIDTH - topLeft, roadTop],
         [WIDTH - bottomLeft, height],
         [bottomLeft, height],
-    ], "#111e2c", "#31465b", 2);
+    ], asphaltGrad, "#2f475e", 2);
 
     for (let lane = 0; lane < 3; lane++) {
         const leftAtTop = WIDTH / 2 + (lane - 1.5) * roadWidthAt(0) / 3;
@@ -232,23 +243,41 @@ function drawRoad(
         const rightAtBottom = WIDTH / 2 + (lane - 0.5) * roadWidthAt(1) / 3;
         drawPolygon(ctx, [
             [leftAtTop, roadTop], [rightAtTop, roadTop], [rightAtBottom, height], [leftAtBottom, height],
-        ], lane === 1 ? "rgba(114, 157, 190, 0.035)" : "rgba(3, 10, 18, 0.12)");
+        ], lane === 1 ? "rgba(122, 174, 212, 0.045)" : "rgba(4, 11, 20, 0.14)");
+
+        // Subtle twin tire-track sheen down the center of each lane for 3D depth cues
+        const trackCenterTop = (leftAtTop + rightAtTop) / 2;
+        const trackCenterBottom = (leftAtBottom + rightAtBottom) / 2;
+        const trackOffsetTop = roadWidthAt(0) * 0.055;
+        const trackOffsetBottom = roadWidthAt(1) * 0.055;
+        for (const side of [-1, 1]) {
+            drawPolygon(ctx, [
+                [trackCenterTop + side * trackOffsetTop - 1, roadTop],
+                [trackCenterTop + side * trackOffsetTop + 1, roadTop],
+                [trackCenterBottom + side * trackOffsetBottom + 4, height],
+                [trackCenterBottom + side * trackOffsetBottom - 4, height],
+            ], "rgba(180, 220, 248, 0.025)");
+        }
     }
 
+    // 3D foreshortened alternating rumble curbs locked 1:1 to world travel scroll
     const curbColorA = state.stage >= 3 ? "#ff536d" : stageAccent;
     const curbColorB = "#e8f4fc";
-    const curbSegments = 14;
-    const curbScroll = (state.roadOffset / 110) % 2;
-    for (let i = 0; i < curbSegments; i++) {
-        const d0 = i / curbSegments;
-        const d1 = (i + 1) / curbSegments;
-        const y0 = roadTop + d0 * roadLength;
-        const y1 = roadTop + d1 * roadLength;
-        const left0 = (WIDTH - roadWidthAt(d0)) / 2;
-        const left1 = (WIDTH - roadWidthAt(d1)) / 2;
-        const w0 = 6 + d0 * 11;
-        const w1 = 6 + d1 * 11;
-        const isStripeA = Math.floor(i - curbScroll + curbSegments * 2) % 2 === 0;
+    const curbSegments = 22;
+    const curbPhase = (scroll * curbSegments) % 2;
+    for (let i = -2; i < curbSegments; i++) {
+        const u0 = Math.max(0, Math.min(1, (i + curbPhase) / curbSegments));
+        const u1 = Math.max(0, Math.min(1, (i + 1 + curbPhase) / curbSegments));
+        if (u1 <= u0) continue;
+        const s0 = perspectiveDepth(u0);
+        const s1 = perspectiveDepth(u1);
+        const y0 = roadTop + s0 * roadLength;
+        const y1 = roadTop + s1 * roadLength;
+        const left0 = (WIDTH - roadWidthAt(s0)) / 2;
+        const left1 = (WIDTH - roadWidthAt(s1)) / 2;
+        const w0 = 4 + s0 * 12;
+        const w1 = 4 + s1 * 12;
+        const isStripeA = ((i % 2) + 2) % 2 === 0;
         const curbFill = isStripeA ? curbColorA : curbColorB;
         drawPolygon(ctx, [
             [left0 - w0, y0], [left0, y0], [left1, y1], [left1 - w1, y1],
@@ -258,16 +287,19 @@ function drawRoad(
         ], curbFill);
     }
 
-    const chevronScroll = (state.roadOffset / 240) % 1;
-    for (let i = 0; i < 4; i++) {
-        const depth = (i / 4 + chevronScroll) % 1;
-        if (depth < 0.08 || depth > 0.92) continue;
-        const y = roadTop + depth * roadLength;
-        const halfW = (10 + depth * 32) * unitScale;
-        const h = (4 + depth * 12) * unitScale;
+    // 3D foreshortened speed chevrons on center lane
+    const chevronCount = 5;
+    const chevronPhase = (scroll * chevronCount) % 1;
+    for (let i = 0; i < chevronCount; i++) {
+        const u = (i + chevronPhase) / chevronCount;
+        if (u < 0.05 || u > 0.96) continue;
+        const s = perspectiveDepth(u);
+        const y = roadTop + s * roadLength;
+        const halfW = (8 + s * 34) * unitScale;
+        const h = (3 + s * 13) * unitScale;
         ctx.strokeStyle = stageAccent;
-        ctx.globalAlpha = 0.08 + depth * 0.16;
-        ctx.lineWidth = (1.5 + depth * 2) * unitScale;
+        ctx.globalAlpha = 0.06 + s * 0.18;
+        ctx.lineWidth = (1.2 + s * 2.2) * unitScale;
         ctx.beginPath();
         ctx.moveTo(WIDTH / 2 - halfW, y + h);
         ctx.lineTo(WIDTH / 2, y);
@@ -276,95 +308,124 @@ function drawRoad(
     }
     ctx.globalAlpha = 1;
 
-    const gantryDepth = (state.roadOffset / 920) % 1;
-    if (gantryDepth > 0.04 && gantryDepth < 0.88) {
-        const gy = roadTop + gantryDepth * roadLength;
-        const halfRoad = roadWidthAt(gantryDepth) / 2;
-        const postOffset = halfRoad + (14 + gantryDepth * 30);
-        const beamHeight = (36 + gantryDepth * 140) * unitScale;
-        const beamY = gy - beamHeight;
-        const postWidth = (2.5 + gantryDepth * 6.5) * unitScale;
-        ctx.save();
-        ctx.globalAlpha = 0.22 + gantryDepth * 0.55;
-        ctx.fillStyle = "#162c42";
-        ctx.fillRect(WIDTH / 2 - postOffset - postWidth, beamY, postWidth, beamHeight);
-        ctx.fillRect(WIDTH / 2 + postOffset, beamY, postWidth, beamHeight);
-        ctx.fillRect(WIDTH / 2 - postOffset - postWidth, beamY, (postOffset + postWidth) * 2, (4 + gantryDepth * 6) * unitScale);
-        ctx.fillStyle = stageAccent;
-        ctx.shadowColor = stageAccent;
-        ctx.shadowBlur = 10 * gantryDepth;
-        for (const frac of [-0.55, 0, 0.55]) {
-            const lampW = (10 + gantryDepth * 26) * unitScale;
-            const lampH = (2 + gantryDepth * 4) * unitScale;
-            ctx.fillRect(WIDTH / 2 + frac * halfRoad - lampW / 2, beamY + (3 + gantryDepth * 4) * unitScale, lampW, lampH);
-        }
-        ctx.restore();
-    }
-
-    const phase = state.roadOffset % 150;
+    // 3D foreshortened lane divider dashes locked 1:1 to world travel scroll
+    const dashCount = 10;
+    const dashSpan = 0.046;
+    const dashPhase = (scroll * dashCount) % 1;
     for (const boundary of [1, 2]) {
-        for (let depth = -phase / 150; depth < 1; depth += 0.17) {
-            if (depth < 0) continue;
-            const y = roadTop + depth * roadLength;
-            const x = WIDTH / 2 + (boundary - 1.5) * roadWidthAt(depth) / 3;
-            const dashHeight = (4 + depth * 24) * unitScale;
-            const dashWidth = (1.5 + depth * 4) * unitScale;
-            ctx.fillStyle = `rgba(222, 239, 250, ${0.22 + depth * 0.66})`;
-            ctx.fillRect(x - dashWidth / 2, y, dashWidth, dashHeight);
+        for (let i = -1; i < dashCount; i++) {
+            const u0 = Math.max(0, (i + dashPhase) / dashCount);
+            const u1 = Math.min(1, u0 + dashSpan);
+            if (u1 <= u0 || u0 >= 1) continue;
+            const s0 = perspectiveDepth(u0);
+            const s1 = perspectiveDepth(u1);
+            const y0 = roadTop + s0 * roadLength;
+            const y1 = roadTop + s1 * roadLength;
+            const x0 = WIDTH / 2 + (boundary - 1.5) * roadWidthAt(s0) / 3;
+            const x1 = WIDTH / 2 + (boundary - 1.5) * roadWidthAt(s1) / 3;
+            const hw0 = (0.9 + s0 * 2.8) * unitScale;
+            const hw1 = (0.9 + s1 * 2.8) * unitScale;
+            drawPolygon(ctx, [
+                [x0 - hw0, y0],
+                [x0 + hw0, y0],
+                [x1 + hw1, y1],
+                [x1 - hw1, y1],
+            ], `rgba(226, 242, 252, ${0.22 + s0 * 0.68})`);
         }
     }
 
+    // Straight perspective neon outer barrier rails aligned cleanly to curb outer edge
     const streakEnergy = Math.min(1, state.streak / 10);
     const speedEnergy = Math.max(0, (state.speed - 320) / 630);
-    const lineCount = 5 + Math.round(12 * Math.max(speedEnergy, streakEnergy));
+    ctx.save();
+    ctx.strokeStyle = stageAccent;
+    ctx.lineWidth = 2.4 * unitScale;
+    ctx.globalAlpha = 0.58 + streakEnergy * 0.28;
+    ctx.shadowColor = stageAccent;
+    ctx.shadowBlur = (6 + streakEnergy * 8) * unitScale;
+    ctx.beginPath();
+    ctx.moveTo(topLeft - 6, roadTop);
+    ctx.lineTo(bottomLeft - 19, height);
+    ctx.moveTo(WIDTH - topLeft + 6, roadTop);
+    ctx.lineTo(WIDTH - bottomLeft + 19, height);
+    ctx.stroke();
+    ctx.restore();
+
+    // Peripheral speed streaks outside the barriers
+    const lineCount = 5 + Math.round(11 * Math.max(speedEnergy, streakEnergy));
     for (let i = 0; i < lineCount; i++) {
-        const x = ((i * 197 + 29) % WIDTH);
-        const side = x < WIDTH / 2 ? -1 : 1;
-        const y = roadTop + ((nowSec * (95 + state.speed * 0.23) + i * 61) % roadLength);
-        const depth = (y - roadTop) / roadLength;
-        const edge = WIDTH / 2 + side * roadWidthAt(depth) * 0.53;
-        const len = (9 + speedEnergy * 35 + streakEnergy * 24) * unitScale;
-        ctx.globalAlpha = 0.15 + Math.max(speedEnergy, streakEnergy) * 0.55;
+        const side = i % 2 === 0 ? -1 : 1;
+        const u = ((nowSec * (0.55 + speedEnergy * 0.65) + i * 0.137) % 1);
+        const s = perspectiveDepth(u);
+        const y = roadTop + s * roadLength;
+        const edge = WIDTH / 2 + side * (roadWidthAt(s) * 0.5 + 14 + s * 22);
+        const len = (6 + (speedEnergy * 28 + streakEnergy * 20) * (0.35 + s * 0.85)) * unitScale;
+        ctx.globalAlpha = (0.1 + Math.max(speedEnergy, streakEnergy) * 0.45) * Math.min(1, s * 2.2);
         ctx.strokeStyle = i % 3 === 0 ? WHITE : stageAccent;
-        ctx.lineWidth = (1 + depth * 1.4) * unitScale;
+        ctx.lineWidth = (0.9 + s * 1.4) * unitScale;
         ctx.beginPath();
         ctx.moveTo(edge, y);
-        ctx.lineTo(edge - side * len, y + len * 0.6);
+        ctx.lineTo(edge + side * len * 0.42, y + len);
         ctx.stroke();
     }
     ctx.globalAlpha = 1;
 
-    ctx.save();
-    ctx.strokeStyle = stageAccent;
-    ctx.lineWidth = 2.5 * unitScale;
-    ctx.globalAlpha = 0.62 + streakEnergy * 0.25;
-    ctx.shadowColor = stageAccent;
-    ctx.shadowBlur = (7 + streakEnergy * 8) * unitScale;
-    ctx.beginPath();
-    ctx.moveTo(topLeft - 7, roadTop);
-    ctx.lineTo(bottomLeft - 15, height);
-    ctx.moveTo(WIDTH - topLeft + 7, roadTop);
-    ctx.lineTo(WIDTH - bottomLeft + 15, height);
-    ctx.stroke();
-    ctx.restore();
-
-    for (let i = 0; i < 9; i++) {
-        const depth = ((i / 9 + (state.roadOffset / 650) % 1) % 1);
-        const y = roadTop + depth * roadLength;
-        const roadHalf = roadWidthAt(depth) / 2;
-        const size = (2 + depth * 12) * unitScale;
+    // 3D foreshortened roadside light stanchions
+    const postCount = 10;
+    const postPhase = (scroll * postCount * 0.5) % 1;
+    for (let i = 0; i < postCount; i++) {
+        const u = (i + postPhase) / postCount;
+        const s = perspectiveDepth(u);
+        const y = roadTop + s * roadLength;
+        const roadHalf = roadWidthAt(s) / 2;
+        const size = (1.6 + s * 11.5) * unitScale;
+        const alpha = Math.min(1, 0.25 + u * 2.2);
+        ctx.globalAlpha = alpha;
         for (const direction of [-1, 1]) {
-            const x = WIDTH / 2 + direction * (roadHalf + 18 + depth * 24);
+            const x = WIDTH / 2 + direction * (roadHalf + 11 + s * 26);
             ctx.fillStyle = "#334b60";
-            ctx.fillRect(x - size * 0.28, y - size * 2, size * 0.56, size * 2);
+            ctx.fillRect(x - size * 0.26, y - size * 2.1, size * 0.52, size * 2.1);
             ctx.fillStyle = "#607d94";
-            ctx.fillRect(x - size * 0.52, y - size * 2.3, size * 1.04, size * 0.5);
-            ctx.fillStyle = "rgba(0, 174, 239, 0.32)";
-            ctx.fillRect(x - size * 0.12, y - size * 1.85, size * 0.24, size * 1.55);
+            ctx.fillRect(x - size * 0.5, y - size * 2.4, size, size * 0.46);
             ctx.fillStyle = i % 2 === 0 ? "#89e7ff" : "#f1f8ff";
-            ctx.fillRect(x - size * 0.62, y - size * 2.5, size * 1.24, size * 0.72);
+            ctx.fillRect(x - size * 0.6, y - size * 2.6, size * 1.2, size * 0.65);
         }
     }
+    ctx.globalAlpha = 1;
+
+    // Overhead light gantry travelling smoothly from horizon all the way past the foreground camera
+    const gantryU = (scroll * 0.55) % 1;
+    if (gantryU > 0.03 && gantryU < 0.99) {
+        const gs = perspectiveDepth(gantryU);
+        const gy = roadTop + gs * roadLength;
+        const halfRoad = roadWidthAt(gs) / 2;
+        const postOffset = halfRoad + (10 + gs * 28);
+        const beamHeight = (24 + gs * 136) * unitScale;
+        const beamY = gy - beamHeight;
+        const postWidth = (1.8 + gs * 6.2) * unitScale;
+        ctx.save();
+        ctx.globalAlpha = Math.min(0.68, 0.14 + gs * 0.58) * (gantryU > 0.9 ? (1 - gantryU) / 0.1 : 1);
+        ctx.fillStyle = "#152b40";
+        ctx.fillRect(WIDTH / 2 - postOffset - postWidth, beamY, postWidth, beamHeight);
+        ctx.fillRect(WIDTH / 2 + postOffset, beamY, postWidth, beamHeight);
+        ctx.fillRect(WIDTH / 2 - postOffset - postWidth, beamY, (postOffset + postWidth) * 2, (3 + gs * 5.5) * unitScale);
+        ctx.fillStyle = stageAccent;
+        ctx.shadowColor = stageAccent;
+        ctx.shadowBlur = 9 * gs;
+        for (const frac of [-0.55, 0, 0.55]) {
+            const lampW = (8 + gs * 24) * unitScale;
+            const lampH = (1.8 + gs * 3.8) * unitScale;
+            ctx.fillRect(WIDTH / 2 + frac * halfRoad - lampW / 2, beamY + (2.5 + gs * 3.5) * unitScale, lampW, lampH);
+        }
+        ctx.restore();
+    }
+
+    // Horizon mist veil right at roadTop so distant dashes/curbs blend naturally into sky
+    const mistGrad = ctx.createLinearGradient(0, roadTop, 0, roadTop + 26 * unitScale);
+    mistGrad.addColorStop(0, "rgba(12, 28, 46, 0.55)");
+    mistGrad.addColorStop(1, "rgba(12, 28, 46, 0)");
+    ctx.fillStyle = mistGrad;
+    ctx.fillRect(topLeft - 12, roadTop, roadWidthAt(0) + 24, 26 * unitScale);
 }
 
 function entityColor(entity: HighwayEntity): string {
@@ -378,30 +439,101 @@ function drawEntity(ctx: CanvasRenderingContext2D, entity: HighwayEntity, height
     const { x, y, size } = projection;
     const depth = projection.depth;
     const color = entityColor(entity);
+    const horizonAlpha = Math.min(1, 0.34 + Math.max(0, entity.depth) / 0.075 * 0.66);
 
     ctx.save();
+    ctx.globalAlpha = horizonAlpha;
+
+    // Ground contact shadow / glow directly on the lane beneath the entity
+    const shadowY = y + size * (entity.type === "drain" ? 0.56 : 0.94);
+    const shadowHalfW = size * (entity.type === "drain" ? 0.96 : 0.72);
+    const shadowHalfH = Math.max(2, size * 0.18);
+    drawPolygon(ctx, [
+        [x - shadowHalfW, shadowY],
+        [x, shadowY - shadowHalfH],
+        [x + shadowHalfW, shadowY],
+        [x, shadowY + shadowHalfH],
+    ], "rgba(3, 9, 18, 0.54)");
+
     ctx.shadowColor = color;
-    ctx.shadowBlur = 7 + depth * 12;
+    ctx.shadowBlur = 6 + depth * 13;
     ctx.fillStyle = color;
     if (entity.type === "core") {
-        drawPolygon(ctx, [[x, y - size], [x + size * 0.72, y], [x, y + size], [x - size * 0.72, y]], color, "#e5ffff", Math.max(1, depth * 2));
-        ctx.fillStyle = "#ffffff";
-        ctx.fillRect(x - 2, y - size * 0.45, 4, size * 0.9);
+        // Faceted 2.5D Nitro Core energy prism
+        drawPolygon(ctx, [
+            [x, y - size],
+            [x + size * 0.72, y],
+            [x, y + size],
+            [x - size * 0.72, y],
+        ], "#17b897", "#dffeff", Math.max(1, depth * 2));
+        drawPolygon(ctx, [
+            [x, y - size],
+            [x + size * 0.72, y],
+            [x, y + size * 0.18],
+            [x - size * 0.72, y],
+        ], color);
+        drawPolygon(ctx, [
+            [x, y - size * 0.56],
+            [x + size * 0.34, y],
+            [x, y + size * 0.56],
+            [x - size * 0.34, y],
+        ], "#ebffff");
     } else if (entity.type === "drain") {
-        drawPolygon(ctx, [[x - size * 0.75, y - size * 0.55], [x + size * 0.75, y - size * 0.55], [x + size, y + size * 0.55], [x - size, y + size * 0.55]], color, "#fff0d4", Math.max(1, depth * 2));
+        // Beveled 2.5D EMP road strip across the lane
+        const topW = size * 0.78;
+        const botW = size;
+        const topY = y - size * 0.55;
+        const midY = y + size * 0.24;
+        const botY = y + size * 0.55;
+        drawPolygon(ctx, [
+            [x - botW, midY], [x + botW, midY], [x + botW, botY], [x - botW, botY],
+        ], "#8d5211", "#ffd996", Math.max(0.8, depth * 1.4));
+        drawPolygon(ctx, [
+            [x - topW, topY], [x + topW, topY], [x + botW, midY], [x - botW, midY],
+        ], color, "#fff0d4", Math.max(1, depth * 1.8));
+        ctx.shadowBlur = 0;
         ctx.fillStyle = "#172236";
-        ctx.font = `900 ${Math.max(10, size)}px ${FONT_DISPLAY}`;
+        ctx.font = `900 ${Math.max(9, size * 0.88)}px ${FONT_DISPLAY}`;
         ctx.textAlign = "center";
-        ctx.fillText("!", x, y + size * 0.28);
+        ctx.fillText("!", x, y + size * 0.16);
     } else {
-        drawPolygon(ctx, [[x, y - size], [x + size * 0.85, y - size * 0.25], [x + size * 0.5, y + size], [x - size * 0.5, y + size], [x - size * 0.85, y - size * 0.25]], color, "#ffe0e4", Math.max(1, depth * 2));
-        ctx.strokeStyle = "#311d2b";
+        // 2.5D extruded Roadblock barrier with front vertical face & bevel top
+        const hwTop = size * 0.76;
+        const hwBot = size * 0.85;
+        const topY = y - size * 0.92;
+        const shoulderY = y - size * 0.42;
+        const botY = y + size * 0.95;
+        // Top beveled warning cap
+        drawPolygon(ctx, [
+            [x - hwTop * 0.84, topY],
+            [x + hwTop * 0.84, topY],
+            [x + hwBot, shoulderY],
+            [x - hwBot, shoulderY],
+        ], "#ff8598", "#ffe6ea", Math.max(1, depth * 1.6));
+        // Front vertical barrier face
+        drawPolygon(ctx, [
+            [x - hwBot, shoulderY],
+            [x + hwBot, shoulderY],
+            [x + hwBot * 0.92, botY],
+            [x - hwBot * 0.92, botY],
+        ], "#c92746", "#ffd4dc", Math.max(1, depth * 2));
+        // Recessed dark hazard panel
+        drawPolygon(ctx, [
+            [x - hwBot * 0.68, shoulderY + size * 0.18],
+            [x + hwBot * 0.68, shoulderY + size * 0.18],
+            [x + hwBot * 0.62, botY - size * 0.16],
+            [x - hwBot * 0.62, botY - size * 0.16],
+        ], "#26101c");
+        ctx.shadowBlur = 0;
+        ctx.strokeStyle = "#fff2f5";
         ctx.lineWidth = Math.max(1.5, depth * 3);
         ctx.beginPath();
-        ctx.moveTo(x - size * 0.35, y - size * 0.35);
-        ctx.lineTo(x + size * 0.35, y + size * 0.35);
-        ctx.moveTo(x + size * 0.35, y - size * 0.35);
-        ctx.lineTo(x - size * 0.35, y + size * 0.35);
+        const cx0 = size * 0.34;
+        const cyMid = (shoulderY + botY) / 2;
+        ctx.moveTo(x - cx0, cyMid - cx0 * 0.78);
+        ctx.lineTo(x + cx0, cyMid + cx0 * 0.78);
+        ctx.moveTo(x + cx0, cyMid - cx0 * 0.78);
+        ctx.lineTo(x - cx0, cyMid + cx0 * 0.78);
         ctx.stroke();
     }
     ctx.restore();
@@ -411,64 +543,171 @@ function drawCar(ctx: CanvasRenderingContext2D, state: HighwayState, height: num
     const projection = projectCar(state.carPosition, height);
     const { x, y, size } = projection;
     const streakGlow = Math.min(1, state.streak / 8);
+    const roll = state.steering * 2.8;
+    const shadowShift = -state.steering * 3.8;
+    const frontWheelAngle = state.steering * 0.28;
+    const treadPhase = (state.roadOffset * 240) % 7;
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(state.steering * -0.075);
+    ctx.rotate(state.steering * 0.092);
     ctx.scale(size, size);
-    ctx.shadowColor = streakGlow > 0 ? BLUE : "rgba(0, 174, 239, 0.35)";
-    ctx.shadowBlur = 9 + streakGlow * 24;
 
+    // Planted asphalt ground shadow under chassis (shifts with weight transfer)
     drawPolygon(ctx, [
-        [-39, 8], [-32, 3], [-26, 10], [-27, 31], [-36, CAR_REAR_EXTENT - 3], [-42, 27],
-    ], "#080e17", "#53677a", 1.5);
-    drawPolygon(ctx, [
-        [39, 8], [32, 3], [26, 10], [27, 31], [36, CAR_REAR_EXTENT - 3], [42, 27],
-    ], "#080e17", "#53677a", 1.5);
-    drawPolygon(ctx, [[-34, 24], [-25, 22], [-25, 34], [-34, 36]], "#1c2a36", "#8296a8", 1);
-    drawPolygon(ctx, [[34, 24], [25, 22], [25, 34], [34, 36]], "#1c2a36", "#8296a8", 1);
+        [-38 + shadowShift, -36],
+        [38 + shadowShift, -36],
+        [46 + shadowShift, CAR_REAR_EXTENT + 4],
+        [-46 + shadowShift, CAR_REAR_EXTENT + 4],
+    ], "rgba(3, 8, 16, 0.58)");
 
+    // Steered front tires peeking inside flared front arches
+    for (const wx of [-36, 36]) {
+        ctx.save();
+        ctx.translate(wx, -26);
+        ctx.rotate(frontWheelAngle);
+        drawPolygon(ctx, [
+            [-5.5, -10], [5.5, -10], [6, 10], [-6, 10],
+        ], "#070c14", "#4d647a", 1.1);
+        ctx.fillStyle = "#2b4257";
+        ctx.fillRect(wx < 0 ? -4 : 1.5, -6, 2.5, 12);
+        ctx.restore();
+    }
+
+    // Wide rear racing slicks with rolling tread grooves
+    for (const side of [-1, 1]) {
+        const inner = side * 28;
+        const outer = side * 43;
+        drawPolygon(ctx, [
+            [inner, 10], [outer, 12], [outer, CAR_REAR_EXTENT], [inner, CAR_REAR_EXTENT],
+        ], "#070c14", "#3b5064", 1.2);
+        ctx.strokeStyle = "#1c2b3a";
+        ctx.lineWidth = 1.2;
+        for (let ty = 13 + treadPhase; ty < CAR_REAR_EXTENT - 1; ty += 6) {
+            ctx.beginPath();
+            ctx.moveTo(inner + side * 2, ty);
+            ctx.lineTo(outer - side * 2, ty + 1);
+            ctx.stroke();
+        }
+    }
+
+    // Sculpted widebody lower GT chassis & aero splitter (stays within ±CAR_HALF_WIDTH and -CAR_FRONT_EXTENT..CAR_REAR_EXTENT)
+    ctx.shadowColor = streakGlow > 0 ? BLUE : "rgba(0, 174, 239, 0.28)";
+    ctx.shadowBlur = 7 + streakGlow * 18;
+    const bodyGrad = ctx.createLinearGradient(-44, -CAR_FRONT_EXTENT, 44, CAR_REAR_EXTENT);
+    bodyGrad.addColorStop(0, "#096996");
+    bodyGrad.addColorStop(0.48, "#16b8f3");
+    bodyGrad.addColorStop(1, "#06537a");
     drawPolygon(ctx, [
-        [-18, -CAR_FRONT_EXTENT], [-27, -37], [-34, -17], [-44, 8], [-42, 28], [-31, CAR_REAR_EXTENT], [31, CAR_REAR_EXTENT], [42, 28], [44, 8], [34, -17], [27, -37], [18, -CAR_FRONT_EXTENT],
-    ], "#087eb0", "#d8f6ff", 2);
-    drawPolygon(ctx, [[-31, -15], [-25, -34], [-17, -44], [17, -44], [25, -34], [31, -15], [24, 6], [-24, 6]], "#00aeef", "#76dcff", 1.5);
-    drawPolygon(ctx, [[-23, -20], [-17, -38], [0, -42], [17, -38], [23, -20], [16, -9], [-16, -9]], "#10283e", "#a4efff", 1.5);
-    drawPolygon(ctx, [[-15, -36], [-11, -46], [11, -46], [15, -36]], "#183750", "#72d8fa", 1);
-    drawPolygon(ctx, [[-37, -8], [-45, -14], [-CAR_HALF_WIDTH, -10], [-43, -4]], "#00aeef", "#c2f4ff", 1);
-    drawPolygon(ctx, [[37, -8], [45, -14], [CAR_HALF_WIDTH, -10], [43, -4]], "#00aeef", "#c2f4ff", 1);
-    drawPolygon(ctx, [[-27, -5], [-34, 5], [-36, 20], [-28, 29], [-24, 10]], "#076a99", "#54c9f3", 1);
-    drawPolygon(ctx, [[27, -5], [34, 5], [36, 20], [28, 29], [24, 10]], "#076a99", "#54c9f3", 1);
-    drawPolygon(ctx, [[-38, 21], [-34, 16], [34, 16], [38, 21], [35, 29], [-35, 29]], "#12283a", "#5c7285", 1);
-    drawPolygon(ctx, [[-43, 20], [-37, 17], [-37, 24], [-43, 26]], "#101923", "#9baebd", 1);
-    drawPolygon(ctx, [[43, 20], [37, 17], [37, 24], [43, 26]], "#101923", "#9baebd", 1);
-    ctx.fillStyle = "#e9fbff";
-    ctx.fillRect(-32, -1, 7, 3);
-    ctx.fillRect(25, -1, 7, 3);
-    ctx.fillStyle = "#ff596f";
-    ctx.shadowColor = "#ff304d";
-    ctx.shadowBlur = 12;
-    ctx.fillRect(-31, 27, 12, 6);
-    ctx.fillRect(19, 27, 12, 6);
+        [-17, -CAR_FRONT_EXTENT],
+        [-29, -38],
+        [-38, -18],
+        [-45, 7],
+        [-44, 27],
+        [-36, CAR_REAR_EXTENT - 2],
+        [36, CAR_REAR_EXTENT - 2],
+        [44, 27],
+        [45, 7],
+        [38, -18],
+        [29, -38],
+        [17, -CAR_FRONT_EXTENT],
+    ], bodyGrad, "#bfefff", 1.5);
     ctx.shadowBlur = 0;
+
+    // Aero side mirrors aligned cleanly to ±CAR_HALF_WIDTH (49px)
+    drawPolygon(ctx, [[-38, -11], [-45, -15], [-CAR_HALF_WIDTH, -11], [-43, -6]], "#0aa4e0", "#d4f7ff", 1);
+    drawPolygon(ctx, [[38, -11], [45, -15], [CAR_HALF_WIDTH, -11], [43, -6]], "#0aa4e0", "#d4f7ff", 1);
+
+    // Sculpted rear haunches & side NACA intakes (shifted slightly with suspension roll for 3D depth)
+    drawPolygon(ctx, [[-28 + roll * 0.5, -14], [-38 + roll * 0.4, 6], [-40 + roll * 0.3, 24], [-29 + roll * 0.5, 25], [-23 + roll * 0.7, -4]], "#075d87", "#62d4ff", 1);
+    drawPolygon(ctx, [[28 + roll * 0.5, -14], [38 + roll * 0.4, 6], [40 + roll * 0.3, 24], [29 + roll * 0.5, 25], [23 + roll * 0.7, -4]], "#075d87", "#62d4ff", 1);
+
+    // Upper hood & roof deck with 3D body-roll parallax
+    const cabinGrad = ctx.createLinearGradient(roll - 26, -44, roll + 26, 18);
+    cabinGrad.addColorStop(0, "#5ad9ff");
+    cabinGrad.addColorStop(0.55, "#00aeef");
+    cabinGrad.addColorStop(1, "#08709e");
+    drawPolygon(ctx, [
+        [-26 + roll * 0.7, -15],
+        [-22 + roll * 0.6, -36],
+        [-14 + roll * 0.5, -45],
+        [14 + roll * 0.5, -45],
+        [22 + roll * 0.6, -36],
+        [26 + roll * 0.7, -15],
+        [23 + roll, 14],
+        [-23 + roll, 14],
+    ], cabinGrad, "#b3f0ff", 1.2);
+
+    // Tinted wrap-around windshield + fastback rear glasshouse & engine louvers
+    drawPolygon(ctx, [
+        [-20 + roll * 0.8, -18],
+        [-15 + roll * 0.7, -36],
+        [0 + roll * 0.7, -40],
+        [15 + roll * 0.7, -36],
+        [20 + roll * 0.8, -18],
+        [16 + roll, -7],
+        [-16 + roll, -7],
+    ], "#0b1e31", "#93e8ff", 1.2);
+    drawPolygon(ctx, [
+        [-15 + roll, -4],
+        [15 + roll, -4],
+        [12 + roll, 14],
+        [-12 + roll, 14],
+    ], "#0d2236", "#5ec9f0", 1);
+    ctx.fillStyle = "#1c3b57";
+    for (const ly of [0, 4, 8]) {
+        ctx.fillRect(-9 + roll, ly, 18, 2);
+    }
+
+    // Active GT rear wing + vertical endplates (3D chase-cam signature)
+    drawPolygon(ctx, [
+        [-42 + roll * 0.8, 17],
+        [42 + roll * 0.8, 17],
+        [40 + roll * 0.8, 22.5],
+        [-40 + roll * 0.8, 22.5],
+    ], "#0d2438", "#9be9ff", 1.2);
+    drawPolygon(ctx, [[-44 + roll * 0.8, 15], [-40 + roll * 0.8, 16], [-40 + roll * 0.8, 25], [-44 + roll * 0.8, 24]], "#091826", "#79dcfb", 1);
+    drawPolygon(ctx, [[44 + roll * 0.8, 15], [40 + roll * 0.8, 16], [40 + roll * 0.8, 25], [44 + roll * 0.8, 24]], "#091826", "#79dcfb", 1);
+
+    // Recessed rear fascia, glowing crimson C-blade LED taillights & 4-fin carbon diffuser
+    drawPolygon(ctx, [
+        [-37, 24], [37, 24], [35, CAR_REAR_EXTENT - 1], [-35, CAR_REAR_EXTENT - 1],
+    ], "#0a1522", "#3e5870", 1.1);
+
+    ctx.save();
+    ctx.fillStyle = "#ff3858";
+    ctx.shadowColor = "#ff1e42";
+    ctx.shadowBlur = 11;
+    // Left & right sculpted LED tail blades + center lightbar accent
+    drawPolygon(ctx, [[-35, 25.5], [-16, 26.5], [-18, 30.5], [-34, 30]], "#ff3858");
+    drawPolygon(ctx, [[35, 25.5], [16, 26.5], [18, 30.5], [34, 30]], "#ff3858");
+    ctx.fillStyle = "#ff9bb0";
+    ctx.fillRect(-33, 27, 13, 1.6);
+    ctx.fillRect(20, 27, 13, 1.6);
+    ctx.fillStyle = "rgba(255, 56, 88, 0.78)";
+    ctx.fillRect(-14, 27.2, 28, 1.6);
+    ctx.restore();
+
+    // Carbon diffuser strakes & twin titanium exhaust ports
+    ctx.fillStyle = "#2b4257";
+    for (const fx of [-22, -7, 6, 21]) {
+        ctx.fillRect(fx, 31.5, 1.8, 4.5);
+    }
     ctx.fillStyle = "#dff8ff";
-    ctx.fillRect(-18, 8, 36, 2);
-    ctx.fillStyle = "#263b4d";
-    ctx.fillRect(-14, 11, 28, 4);
-    ctx.fillStyle = "#e7faff";
-    ctx.fillRect(-16, 33, 7, 3);
-    ctx.fillRect(9, 33, 7, 3);
+    ctx.fillRect(-16, 32, 6.5, 3.2);
+    ctx.fillRect(9.5, 32, 6.5, 3.2);
 
     if (streakGlow > 0) {
         const flameLength = 12 + streakGlow * 24;
-        ctx.globalAlpha = 0.38 + streakGlow * 0.48;
+        ctx.globalAlpha = 0.4 + streakGlow * 0.48;
         ctx.shadowColor = "#00aeef";
         ctx.shadowBlur = 12 + streakGlow * 18;
-        drawPolygon(ctx, [[-17, 35], [-9, 35], [-13, 35 + flameLength], [-24, 42]], "#00aeef", "#a6f2ff", 1);
-        drawPolygon(ctx, [[9, 35], [17, 35], [24, 42], [13, 35 + flameLength]], "#00aeef", "#a6f2ff", 1);
+        drawPolygon(ctx, [[-16.5, 35], [-9, 35], [-12.5, 35 + flameLength], [-22, 42]], "#00aeef", "#a6f2ff", 1);
+        drawPolygon(ctx, [[9, 35], [16.5, 35], [22, 42], [12.5, 35 + flameLength]], "#00aeef", "#a6f2ff", 1);
         ctx.shadowBlur = 0;
         ctx.globalAlpha *= 0.9;
-        drawPolygon(ctx, [[-15, 36], [-11, 36], [-14, 35 + flameLength * 0.65], [-19, 41]], "#fff3c4");
-        drawPolygon(ctx, [[11, 36], [15, 36], [19, 41], [14, 35 + flameLength * 0.65]], "#fff3c4");
+        drawPolygon(ctx, [[-14.5, 36], [-10.5, 36], [-13, 35 + flameLength * 0.65], [-18, 41]], "#fff3c4");
+        drawPolygon(ctx, [[10.5, 36], [14.5, 36], [18, 41], [13, 35 + flameLength * 0.65]], "#fff3c4");
     }
     ctx.restore();
     ctx.globalAlpha = 1;
@@ -479,36 +718,46 @@ function drawSuperbike(ctx: CanvasRenderingContext2D, state: HighwayState, heigh
     const { x, y, size } = projection;
     const streakGlow = Math.min(1, state.streak / 8);
     const helmetPalette = getRacerAvatarPalette(playerName);
-    const riderShift = state.steering * -4.5;
-    const treadPhase = (state.roadOffset * 0.28) % 9;
+    const riderShift = state.steering * 4.8;
+    const shadowShift = -state.steering * 3.8;
+    const frontWheelAngle = state.steering * 0.26;
+    const treadPhase = (state.roadOffset * 260) % 9;
 
     ctx.save();
     ctx.translate(x, y);
-    ctx.rotate(state.steering * -VEHICLE_SPECS.bike.leanRadians);
+    ctx.rotate(state.steering * VEHICLE_SPECS.bike.leanRadians);
     ctx.scale(size, size);
     ctx.shadowBlur = 0;
 
-    // Tight asphalt contact shadow directly under the bike (no outer oval shield aura)
+    // Planted asphalt contact shadow directly under the bike
     drawPolygon(ctx, [
-        [-13, 18], [13, 18], [15, CAR_REAR_EXTENT + 2], [-15, CAR_REAR_EXTENT + 2],
-    ], "rgba(3, 8, 16, 0.52)");
+        [-12 + shadowShift, -34], [12 + shadowShift, -34], [16 + shadowShift, CAR_REAR_EXTENT + 3], [-16 + shadowShift, CAR_REAR_EXTENT + 3],
+    ], "rgba(3, 8, 16, 0.56)");
+
+    // Steered front tire & fork ahead of the nose fairing (within -CAR_FRONT_EXTENT)
+    ctx.save();
+    ctx.translate(0, -41);
+    ctx.rotate(frontWheelAngle);
+    drawPolygon(ctx, [
+        [-4.5, -8.5], [4.5, -8.5], [5, 7], [-5, 7],
+    ], "#080c12", "#4b6278", 1.1);
+    ctx.fillStyle = "#54d4ff";
+    ctx.fillRect(-1.5, -6.5, 3, 5);
+    ctx.restore();
 
     // Compact front nose fairing & aero bubble windscreen (front tip at -CAR_FRONT_EXTENT)
     drawPolygon(ctx, [
-        [-6, -CAR_FRONT_EXTENT], [6, -CAR_FRONT_EXTENT], [12, -37], [13, -24], [-13, -24], [-12, -37],
+        [-6, -CAR_FRONT_EXTENT], [6, -CAR_FRONT_EXTENT], [13, -36], [14, -23], [-14, -23], [-13, -36],
     ], "#087eb0", "#c9f3ff", 1.4);
     drawPolygon(ctx, [
-        [-8, -44], [0, -CAR_FRONT_EXTENT + 2], [8, -44], [10, -31], [-10, -31],
+        [-8, -44], [0, -CAR_FRONT_EXTENT + 2], [8, -44], [10, -30], [-10, -30],
     ], "#0a1e32", "#8be4ff", 1.1);
 
     // Distinct clip-on handlebars, brake/clutch levers & bar-end mirrors aligned to BIKE_HALF_WIDTH (34px)
-    // Left & right metallic clip-on bars
     drawPolygon(ctx, [[-11, -27], [-26, -24], [-26, -21], [-11, -23]], "#9cb6cb", "#dff4ff", 0.9);
     drawPolygon(ctx, [[11, -27], [26, -24], [26, -21], [11, -23]], "#9cb6cb", "#dff4ff", 0.9);
-    // Rubber grips
     drawPolygon(ctx, [[-18, -26], [-27, -24.5], [-27, -20.5], [-18, -22]], "#0b111a", "#4f667a", 0.9);
     drawPolygon(ctx, [[18, -26], [27, -24.5], [27, -20.5], [18, -22]], "#0b111a", "#4f667a", 0.9);
-    // Front lever guards
     ctx.strokeStyle = "#c8dfef";
     ctx.lineWidth = 1.2;
     ctx.beginPath();
@@ -517,17 +766,20 @@ function drawSuperbike(ctx: CanvasRenderingContext2D, state: HighwayState, heigh
     ctx.moveTo(19, -27);
     ctx.lineTo(26, -28);
     ctx.stroke();
-    // Bar-end mirrors extending cleanly to ±BIKE_HALF_WIDTH (34px)
     drawPolygon(ctx, [[-27, -24], [-BIKE_HALF_WIDTH, -25], [-BIKE_HALF_WIDTH, -19], [-28, -19]], "#0e2236", "#9be9ff", 1.1);
     drawPolygon(ctx, [[27, -24], [BIKE_HALF_WIDTH, -25], [BIKE_HALF_WIDTH, -19], [28, -19]], "#0e2236", "#9be9ff", 1.1);
     ctx.fillStyle = "#8ce8ff";
     ctx.fillRect(-BIKE_HALF_WIDTH + 1.5, -23.5, 4.5, 3);
     ctx.fillRect(BIKE_HALF_WIDTH - 6, -23.5, 4.5, 3);
 
-    // Narrow sculpted fuel tank & mid-fairing sides
+    // Sculpted metallic fuel tank & mid-fairing winglets
+    const tankGrad = ctx.createLinearGradient(-14, -24, 14, 10);
+    tankGrad.addColorStop(0, "#24bef7");
+    tankGrad.addColorStop(0.55, "#0a7eb0");
+    tankGrad.addColorStop(1, "#074e73");
     drawPolygon(ctx, [
-        [-12, -24], [12, -24], [14, -4], [11, 10], [-11, 10], [-14, -4],
-    ], "#0a6f9e", "#76dcff", 1.1);
+        [-12, -24], [12, -24], [15, -4], [11, 10], [-11, 10], [-15, -4],
+    ], tankGrad, "#76dcff", 1.1);
 
     // Rear swingarm struts & right-side angled carbon/titanium exhaust muffler
     drawPolygon(ctx, [[-14, 12], [-10, 12], [-11, 31], [-15, 29]], "#1b2b3c", "#6f8ba3", 1);
@@ -536,15 +788,13 @@ function drawSuperbike(ctx: CanvasRenderingContext2D, state: HighwayState, heigh
     ctx.fillStyle = "#d9f4ff";
     ctx.fillRect(14.5, 26.5, 2.5, 2);
 
-    // Clearly visible wide black treaded rear tire (y = 11 to CAR_REAR_EXTENT = 37)
+    // Wide black treaded rear tire (y = 11 to CAR_REAR_EXTENT = 37)
     drawPolygon(ctx, [
         [-10, 11], [10, 11], [12, 18], [12, 31], [9, CAR_REAR_EXTENT], [-9, CAR_REAR_EXTENT], [-12, 31], [-12, 18],
     ], "#080c12", "#324354", 1.4);
-    // Tire crown rubber shading
     drawPolygon(ctx, [
         [-6, 12], [6, 12], [7, 35], [-7, 35],
     ], "#131b26");
-    // Animated rolling tread grooves
     ctx.strokeStyle = "#223041";
     ctx.lineWidth = 1.3;
     for (let ty = 14 + treadPhase; ty < CAR_REAR_EXTENT - 2; ty += 6.5) {
@@ -554,7 +804,6 @@ function drawSuperbike(ctx: CanvasRenderingContext2D, state: HighwayState, heigh
         ctx.lineTo(9.5, ty + 1.5);
         ctx.stroke();
     }
-    // Glowing cyan rim accents flanking the tire shoulders
     ctx.save();
     ctx.strokeStyle = "#54d4ff";
     ctx.shadowColor = "#00aeef";
@@ -568,14 +817,13 @@ function drawSuperbike(ctx: CanvasRenderingContext2D, state: HighwayState, heigh
     ctx.stroke();
     ctx.restore();
 
-    // Narrow, razor-tapered tail fairing above the exposed rear tire
+    // Narrow, razor-tapered tail fairing & twin red LED tail blades
     drawPolygon(ctx, [
         [-12, 4], [12, 4], [10, 15], [6, 21], [-6, 21], [-10, 15],
     ], "#0d2034", "#7ee0ff", 1.2);
     drawPolygon(ctx, [
         [-8, 5], [8, 5], [5, 19], [-5, 19],
     ], "#00aeef", "#d8f6ff", 0.9);
-    // Twin red LED tail blades
     ctx.save();
     ctx.fillStyle = "#ff4464";
     ctx.shadowColor = "#ff1f46";
@@ -584,12 +832,14 @@ function drawSuperbike(ctx: CanvasRenderingContext2D, state: HighwayState, heigh
     drawPolygon(ctx, [[10.5, 13.5], [3.5, 16.5], [4.5, 19], [11, 16]], "#ff4464");
     ctx.restore();
 
-    // Rider tucked lower legs / knee sliders & boots hugging the bike
-    drawPolygon(ctx, [[-14, 0], [-17, 7], [-14, 15], [-10, 14], [-11, 3]], "#101a28", "#4f6b85", 1);
-    drawPolygon(ctx, [[14, 0], [17, 7], [14, 15], [10, 14], [11, 3]], "#101a28", "#4f6b85", 1);
+    // Rider tucked lower legs / knee sliders shifting inside the apex
+    const leftKneeOut = Math.max(0, -state.steering) * 3.5;
+    const rightKneeOut = Math.max(0, state.steering) * 3.5;
+    drawPolygon(ctx, [[-14 - leftKneeOut, 0], [-17 - leftKneeOut, 7], [-14 - leftKneeOut * 0.6, 15], [-10, 14], [-11, 3]], "#101a28", "#4f6b85", 1);
+    drawPolygon(ctx, [[14 + rightKneeOut, 0], [17 + rightKneeOut, 7], [14 + rightKneeOut * 0.6, 15], [10, 14], [11, 3]], "#101a28", "#4f6b85", 1);
     ctx.fillStyle = "#dff7ff";
-    ctx.fillRect(-16.5, 6, 2.5, 4);
-    ctx.fillRect(14, 6, 2.5, 4);
+    ctx.fillRect(-16.5 - leftKneeOut, 6, 2.5, 4);
+    ctx.fillRect(14 + rightKneeOut, 6, 2.5, 4);
 
     // Rider arms & gloved hands reaching from leaning shoulders onto the clip-on grips
     drawPolygon(ctx, [
@@ -599,12 +849,11 @@ function drawSuperbike(ctx: CanvasRenderingContext2D, state: HighwayState, heigh
         [14 + riderShift, -17], [23, -23.5], [21, -20], [13 + riderShift, -11],
     ], "#132131", "#5b7d9b", 1);
 
-    // Rider torso & broad armored shoulders in racing jacket (leans dynamically with steer)
+    // Rider torso & broad armored shoulders leaning into the turn
     drawPolygon(ctx, [
         [-16 + riderShift, -18], [-11 + riderShift, -23], [11 + riderShift, -23], [16 + riderShift, -18],
         [15 + riderShift, -6], [10 + riderShift * 0.6, 8], [-10 + riderShift * 0.6, 8], [-15 + riderShift, -6],
     ], "#101b2a", "#6689a8", 1.3);
-    // Cloud9 sky-blue armored shoulder pads & spine aero speed hump
     drawPolygon(ctx, [[-16 + riderShift, -17], [-11 + riderShift, -21], [-8 + riderShift, -14], [-14 + riderShift, -10]], "#00aeef", "#bceeff", 0.9);
     drawPolygon(ctx, [[16 + riderShift, -17], [11 + riderShift, -21], [8 + riderShift, -14], [14 + riderShift, -10]], "#00aeef", "#bceeff", 0.9);
     drawPolygon(ctx, [
@@ -620,7 +869,6 @@ function drawSuperbike(ctx: CanvasRenderingContext2D, state: HighwayState, heigh
         [hx - 6.5, -34], [hx, -37], [hx + 6.5, -34], [hx + 10, -25],
         [hx + 8, -16], [hx, -13.5], [hx - 8, -16], [hx - 10, -25],
     ], helmetGrad, "#eefbff", 1.5);
-    // Wrap-around dark visor edge & rear helmet aero spoiler
     drawPolygon(ctx, [
         [hx - 6.5, -32], [hx, -35], [hx + 6.5, -32], [hx + 5.5, -27], [hx - 5.5, -27],
     ], "#071321", helmetPalette.highlight, 0.9);
@@ -628,7 +876,6 @@ function drawSuperbike(ctx: CanvasRenderingContext2D, state: HighwayState, heigh
         [hx - 5, -18], [hx + 5, -18], [hx + 3.5, -14.5], [hx - 3.5, -14.5],
     ], "#0c1f33", "#c8f2ff", 0.8);
 
-    // Plasma boost thrust behind the rear wheel on active streaks
     if (streakGlow > 0) {
         const flameLength = 14 + streakGlow * 28;
         ctx.globalAlpha = 0.42 + streakGlow * 0.5;
@@ -948,6 +1195,76 @@ function drawHud(
     ctx.restore();
 }
 
+function drawRiskMarquee(
+    ctx: CanvasRenderingContext2D,
+    state: HighwayState,
+    nowSec: number,
+    compact: boolean,
+    unitScale: number,
+    roadTop: number,
+    demoMode: boolean
+): void {
+    const multiplier = getMultiplier(state.streak);
+    const urgentFinish = !demoMode && state.timeRemaining > 0 && state.timeRemaining <= 8 && state.pendingPoints > 0;
+    if (urgentFinish || state.transitionRemaining > 0) {
+        return;
+    }
+
+    let text = "";
+    let border = "#70f3d0";
+    let fill = "rgba(6, 18, 32, 0.86)";
+    let textColor = "#effff9";
+    let pulse = 1;
+
+    if ((state.wipeoutFlash ?? 0) > 0 && (state.lastWipedPoints ?? 0) > 0) {
+        text = `STACK LOST · -${state.lastWipedPoints}`;
+        border = "#ff536d";
+        fill = "rgba(42, 10, 22, 0.9)";
+        textColor = "#ffdce2";
+        pulse = Math.min(1, (state.wipeoutFlash ?? 0) * 1.6);
+    } else if (state.bankingFlash > 0 && (state.lastBankedPoints ?? 0) > 0) {
+        text = `BANKED +${state.lastBankedPoints}`;
+        border = "#70f3d0";
+        fill = "rgba(7, 34, 34, 0.9)";
+        textColor = "#d9fff4";
+        pulse = Math.min(1, state.bankingFlash * 1.7);
+    } else if (state.pendingPoints > 0 && multiplier >= 3) {
+        const isRedline = multiplier >= 8;
+        text = isRedline
+            ? `${multiplier}x · ${state.pendingPoints} UNBANKED · BANK OR BUST`
+            : `${multiplier}x · ${state.pendingPoints} UNBANKED`;
+        border = isRedline ? "#ff536d" : multiplier >= 5 ? "#ffd166" : "#70f3d0";
+        fill = isRedline ? "rgba(40, 10, 22, 0.88)" : "rgba(7, 19, 34, 0.86)";
+        textColor = isRedline ? "#ffe6ea" : multiplier >= 5 ? "#fff4d2" : "#e5fff7";
+        if (isRedline) {
+            pulse = 0.82 + (Math.sin(nowSec * 11) + 1) * 0.09;
+        }
+    }
+
+    if (!text) return;
+
+    const scale = compact ? unitScale : 1;
+    const pillH = (compact ? 26 : 28) * scale;
+    const pillW = Math.min(WIDTH - 36 * scale, (text.length > 22 ? 368 : 264) * scale);
+    const pillX = (WIDTH - pillW) / 2;
+    const pillY = demoMode
+        ? (compact ? roadTop - 36 * scale : Math.max(54, roadTop - 36))
+        : (compact ? roadTop + 8 * scale : Math.max(108, roadTop - 6));
+
+    ctx.save();
+    ctx.globalAlpha = pulse;
+    drawSkewPlate(ctx, pillX, pillY, pillW, pillH, 8 * scale, fill, border, 1.6 * scale);
+    ctx.textAlign = "center";
+    ctx.shadowColor = border;
+    ctx.shadowBlur = 10 * scale;
+    ctx.fillStyle = textColor;
+    ctx.font = `400 ${(compact ? 13.5 : 15.5) * scale}px ${FONT_DISPLAY}`;
+    ctx.fillText(text, WIDTH / 2 + 3 * scale, pillY + pillH * 0.71, pillW - 22 * scale);
+    ctx.shadowBlur = 0;
+    ctx.textAlign = "left";
+    ctx.restore();
+}
+
 export function renderHighway(
     ctx: CanvasRenderingContext2D,
     state: HighwayState,
@@ -985,6 +1302,8 @@ export function renderHighway(
     }
     ctx.restore();
     ctx.globalAlpha = 1;
+
+    drawRiskMarquee(ctx, state, nowSec, compact, unitScale, roadTop, Boolean(options.demoMode));
 
     if (options.demoMode) {
         return;

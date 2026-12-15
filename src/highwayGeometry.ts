@@ -3,8 +3,9 @@ export type VehicleType = "car" | "bike";
 
 export const HIGHWAY_WIDTH = 960;
 export const HIGHWAY_DEFAULT_HEIGHT = 540;
-export const HIGHWAY_ROAD_TOP_RATIO = 172 / HIGHWAY_DEFAULT_HEIGHT;
-export const CAR_DEPTH = 0.6;
+export const HIGHWAY_ROAD_TOP_RATIO = 118 / HIGHWAY_DEFAULT_HEIGHT;
+export const CAR_DEPTH = 0.76;
+export const PERSPECTIVE_FACTOR = 2.75;
 export const CAR_FRONT_EXTENT = 50;
 export const CAR_REAR_EXTENT = 37;
 export const CAR_HALF_WIDTH = 49;
@@ -68,26 +69,38 @@ export function getRoadTop(height: number): number {
     return height * HIGHWAY_ROAD_TOP_RATIO;
 }
 
-export function roadWidthAt(depth: number): number {
-    return 190 + depth * 740;
+export function perspectiveDepth(depth: number): number {
+    const clamped = Math.max(0, Math.min(1.08, depth));
+    return clamped / ((1 - clamped) * PERSPECTIVE_FACTOR + clamped);
 }
 
-export function laneScreenX(lanePosition: number, depth: number): number {
-    return HIGHWAY_WIDTH / 2 + (lanePosition - 1) * roadWidthAt(depth) / 3;
+export function worldDepthForScreenDepth(screenDepth: number): number {
+    const s = Math.max(0, Math.min(1, screenDepth));
+    const denom = 1 + s * (PERSPECTIVE_FACTOR - 1);
+    return denom > 0 ? (s * PERSPECTIVE_FACTOR) / denom : 0;
+}
+
+export function roadWidthAt(screenDepth: number): number {
+    return 224 + screenDepth * 552;
+}
+
+export function laneScreenX(lanePosition: number, screenDepth: number): number {
+    return HIGHWAY_WIDTH / 2 + (lanePosition - 1) * roadWidthAt(screenDepth) / 3;
 }
 
 export function projectEntity(type: HighwayEntityShape, lane: number, depth: number, height: number): HighwayProjection {
-    const projectedDepth = Math.max(0, Math.min(1, depth));
-    const size = 9 + projectedDepth * 27;
-    const x = laneScreenX(lane, projectedDepth);
+    const clampedDepth = Math.max(0, Math.min(1, depth));
+    const screenDepth = perspectiveDepth(clampedDepth);
+    const size = 9.5 + screenDepth * 28.5;
+    const x = laneScreenX(lane, screenDepth);
     const roadTop = getRoadTop(height);
-    const y = roadTop + projectedDepth * (height - roadTop);
+    const y = roadTop + screenDepth * (height - roadTop);
     const halfWidth = type === "core" ? size * 0.72 : type === "drain" ? size : size * 0.85;
     const halfHeight = type === "drain" ? size * 0.55 : size;
     return {
         x,
         y,
-        depth: projectedDepth,
+        depth: screenDepth,
         size,
         left: x - halfWidth,
         right: x + halfWidth,

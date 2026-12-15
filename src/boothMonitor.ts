@@ -1,14 +1,20 @@
+import { VEHICLE_SPECS } from "./highwayGeometry.ts";
 import {
     DAILY_RUNS_STORAGE_KEY,
     getDailyRuns,
     getLeaderboard,
+    getLiveHeat,
     LEADERBOARD_STORAGE_KEY,
+    LIVE_HEAT_STORAGE_KEY,
     MONITOR_LEADERBOARD_LIMIT,
     type LeaderboardEntry,
+    type LiveHeatSnapshot,
 } from "./leaderboard.ts";
 import { createRacerAvatarDataUrl } from "./racerAvatar.ts";
 
 interface BoothMonitorUI {
+    root: HTMLElement | null;
+    liveHeat: HTMLElement | null;
     dailyLeaderTag: HTMLElement;
     dailyLeaderAvatar: HTMLImageElement;
     dailyLeaderScore: HTMLElement;
@@ -140,13 +146,95 @@ function renderRecentRuns(
     recentEl.replaceChildren(track);
 }
 
+function formatLiveHeatHeadline(liveHeat: LiveHeatSnapshot): string {
+    if (liveHeat.status === "countdown" || liveHeat.phase === "countdown") {
+        return "GRID LAUNCH · 3 · 2 · 1";
+    }
+    if (liveHeat.status === "wiped") {
+        return liveHeat.eventPoints > 0 ? `STACK LOST · -${liveHeat.eventPoints}` : "ROADBLOCK WIPEOUT";
+    }
+    if (liveHeat.status === "banked" && liveHeat.eventPoints > 0) {
+        return `BANKED +${liveHeat.eventPoints} TO VAULT`;
+    }
+    if (liveHeat.status === "bank-or-bust" && liveHeat.pendingPoints > 0) {
+        return `${liveHeat.multiplier}x · ${liveHeat.pendingPoints} UNBANKED · BANK OR BUST`;
+    }
+    if (liveHeat.pendingPoints > 0) {
+        return `${liveHeat.multiplier}x · ${liveHeat.pendingPoints} UNBANKED`;
+    }
+    return "VAULT SAFE · BUILDING STACK";
+}
+
+function renderLiveHeat(
+    liveHeatEl: HTMLElement,
+    rootEl: HTMLElement | null,
+    documentRef: Document,
+    liveHeat: LiveHeatSnapshot | null
+): void {
+    if (!liveHeat) {
+        liveHeatEl.hidden = true;
+        if (liveHeatEl.dataset) delete liveHeatEl.dataset.status;
+        if (rootEl?.dataset) rootEl.dataset.liveHeat = "idle";
+        liveHeatEl.replaceChildren();
+        return;
+    }
+
+    liveHeatEl.hidden = false;
+    if (liveHeatEl.dataset) {
+        liveHeatEl.dataset.status = liveHeat.status;
+    }
+    if (rootEl?.dataset) {
+        rootEl.dataset.liveHeat = "active";
+    }
+
+    const driver = documentRef.createElement("div");
+    driver.className = "live-heat-driver";
+    const avatar = documentRef.createElement("img");
+    avatar.className = "live-heat-avatar";
+    avatar.alt = "";
+    avatar.src = createRacerAvatarDataUrl(liveHeat.tag);
+
+    const meta = documentRef.createElement("div");
+    meta.className = "live-heat-meta";
+    const eyebrow = createCell(documentRef, "live-heat-eyebrow", `LIVE ON CABINET · STAGE ${liveHeat.stage}/3`);
+
+    const tagRow = documentRef.createElement("div");
+    tagRow.className = "live-heat-tag-row";
+    const tag = documentRef.createElement("strong");
+    tag.className = "live-heat-tag";
+    tag.textContent = liveHeat.tag;
+    const vehicle = createCell(documentRef, "live-heat-vehicle", VEHICLE_SPECS[liveHeat.vehicle].label);
+    tagRow.append(tag, vehicle);
+    meta.append(eyebrow, tagRow);
+    driver.append(avatar, meta);
+
+    const callout = documentRef.createElement("div");
+    callout.className = "live-heat-callout";
+    const stack = documentRef.createElement("strong");
+    stack.className = "live-heat-stack";
+    stack.textContent = formatLiveHeatHeadline(liveHeat);
+
+    const telemetry = createCell(
+        documentRef,
+        "live-heat-telemetry",
+        `VAULT ${liveHeat.totalScore} · ${Math.ceil(liveHeat.timeRemaining)}s LEFT`
+    );
+    callout.append(stack, telemetry);
+
+    liveHeatEl.replaceChildren(driver, callout);
+}
+
 function renderEntries(
     ui: BoothMonitorUI,
     documentRef: Document,
     entries: LeaderboardEntry[],
     dailyRuns: LeaderboardEntry[],
+    liveHeat: LiveHeatSnapshot | null,
     now: Date
 ): void {
+    if (ui.liveHeat) {
+        renderLiveHeat(ui.liveHeat, ui.root, documentRef, liveHeat);
+    }
     const dailyLeader = pickDailyLeader(entries, dailyRuns, now);
     ui.dailyLeaderTag.textContent = dailyLeader?.tag ?? "-";
     ui.dailyLeaderAvatar.hidden = !dailyLeader;
@@ -202,6 +290,8 @@ export function mountBoothMonitor(documentRef: Document = document, windowRef: W
     const root = documentRef.getElementById("boothMonitor");
     if (root) root.hidden = false;
     const ui: BoothMonitorUI = {
+        root,
+        liveHeat: documentRef.getElementById("boothLiveHeat"),
         dailyLeaderTag: documentRef.getElementById("dailyLeaderTag")!,
         dailyLeaderAvatar: documentRef.getElementById("dailyLeaderAvatar") as HTMLImageElement,
         dailyLeaderScore: documentRef.getElementById("dailyLeaderScore")!,
@@ -218,16 +308,20 @@ export function mountBoothMonitor(documentRef: Document = document, windowRef: W
         const now = new Date();
         const entries = getLeaderboard(MONITOR_LEADERBOARD_LIMIT);
         const dailyRuns = getDailyRuns(now);
-        const snapshot = `${now.toDateString()}:${JSON.stringify(entries)}:${JSON.stringify(dailyRuns)}`;
+        const liveHeat = getLiveHeat(now.getTime());
+        const snapshot = `${now.toDateString()}:${JSON.stringify(entries)}:${JSON.stringify(dailyRuns)}:${JSON.stringify(liveHeat)}`;
         if (snapshot === lastSnapshot) return;
         lastSnapshot = snapshot;
-        renderEntries(ui, documentRef, entries, dailyRuns, now);
-        ui.liveStatus.textContent = `LOCAL LIVE BOARD · UPDATED ${now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
+        renderEntries(ui, documentRef, entries, dailyRuns, liveHeat, now);
+        ui.liveStatus.textContent = liveHeat
+            ? `LIVE HEAT IN PROGRESS · ${liveHeat.tag}`
+            : `LOCAL LIVE BOARD · UPDATED ${now.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`;
     };
     const onStorage = (event: StorageEvent) => {
         if (
             event.key === LEADERBOARD_STORAGE_KEY ||
             event.key === DAILY_RUNS_STORAGE_KEY ||
+            event.key === LIVE_HEAT_STORAGE_KEY ||
             event.key === null
         ) {
             refresh();

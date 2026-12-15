@@ -14,6 +14,7 @@ registerHooks({
 
 const { StratosRedlineGame } = await import("../src/highwayGame.ts");
 const { renderHighway } = await import("../src/highwayRenderer.ts");
+const { CAR_DEPTH, worldDepthForScreenDepth } = await import("../src/highwayGeometry.ts");
 
 function makeElement(value = "") {
     return {
@@ -218,6 +219,16 @@ function createController() {
         },
     };
 }
+
+test("game-over actions keep replay and new-racer handoffs without a challenge duel", async () => {
+    const markup = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    const resultActions = markup.match(/<div class="result-actions">([\s\S]*?)<\/div>/)?.[1];
+    assert.ok(resultActions, "game-over result actions should be present");
+    assert.match(resultActions, /id="playAgainBtn"/);
+    assert.match(resultActions, /id="newRacerBtn"/);
+    assert.doesNotMatch(resultActions, /challenge|ghost/i);
+    assert.equal(typeof StratosRedlineGame.prototype.challengeRival, "undefined");
+});
 
 test("highway cockpit HUD renders telemetry, speedometer, and stage/multiplier accents", () => {
     const fixture = createController();
@@ -452,7 +463,13 @@ test("plays collision audio and renders the contact indicator on the same update
     const fixture = createController();
     try {
         beginPlaying(fixture);
-        fixture.game.state.entities.push({ id: 501, lane: 1, type: "core", depth: 0.38, value: 100 });
+        fixture.game.state.entities.push({
+            id: 501,
+            lane: 1,
+            type: "core",
+            depth: worldDepthForScreenDepth(CAR_DEPTH),
+            value: 100,
+        });
         fixture.game.update(0.15, 3.15);
         fixture.game.render(3.15);
 
@@ -696,7 +713,13 @@ test("renders near-miss callouts and triggers final-8s finish-line cash-out alar
     const fixture = createController();
     try {
         beginPlaying(fixture);
-        fixture.game.state.entities.push({ id: 901, lane: 0, type: "wipeout", depth: 0.56, value: 0 });
+        fixture.game.state.entities.push({
+            id: 901,
+            lane: 0,
+            type: "wipeout",
+            depth: worldDepthForScreenDepth(CAR_DEPTH - 0.06),
+            value: 0,
+        });
         fixture.game.update(0.45, 3.45);
         fixture.game.render(3.45);
         assert.ok(fixture.audioEvents.includes("near-miss"));

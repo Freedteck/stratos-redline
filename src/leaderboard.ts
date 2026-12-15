@@ -9,6 +9,23 @@ export interface LeaderboardEntry {
 export const LEADERBOARD_STORAGE_KEY = "stratos_redline_leaderboard_v1";
 export const DAILY_RUNS_STORAGE_KEY = "stratos_redline_daily_runs_v1";
 export const RACER_COUNTER_STORAGE_KEY = "stratos_redline_racer_counter_v1";
+export const LIVE_HEAT_STORAGE_KEY = "stratos_redline_live_heat_v1";
+
+export type LiveHeatStatus = "countdown" | "safe" | "at-risk" | "bank-or-bust" | "banked" | "wiped";
+
+export interface LiveHeatSnapshot {
+    tag: string;
+    vehicle: "car" | "bike";
+    phase: "countdown" | "playing";
+    stage: 1 | 2 | 3;
+    totalScore: number;
+    pendingPoints: number;
+    multiplier: number;
+    timeRemaining: number;
+    status: LiveHeatStatus;
+    eventPoints: number;
+    updatedAt: number;
+}
 const LEGACY_LEADERBOARD_STORAGE_KEY = "skyline_clutch_leaderboard_v1";
 const LEGACY_DAILY_RUNS_STORAGE_KEY = "skyline_clutch_daily_runs_v1";
 const LEGACY_RACER_COUNTER_STORAGE_KEY = "skyline_clutch_racer_counter_v1";
@@ -247,4 +264,84 @@ export function clearLeaderboard(): void {
     storage.setItem(DAILY_RUNS_STORAGE_KEY, "[]");
     callsignCounter = 0;
     storage.setItem(RACER_COUNTER_STORAGE_KEY, "0");
+}
+
+export function writeLiveHeat(snapshot: LiveHeatSnapshot): void {
+    const storage = getStorage();
+    if (!storage) return;
+    try {
+        storage.setItem(LIVE_HEAT_STORAGE_KEY, JSON.stringify(snapshot));
+    } catch {
+        // Ignore storage errors during live telemetry broadcast.
+    }
+}
+
+export function clearLiveHeat(): void {
+    const storage = getStorage();
+    if (!storage) return;
+    try {
+        if (typeof storage.removeItem === "function") {
+            storage.removeItem(LIVE_HEAT_STORAGE_KEY);
+        } else {
+            storage.setItem(LIVE_HEAT_STORAGE_KEY, "");
+        }
+    } catch {
+        // Ignore storage errors during live telemetry cleanup.
+    }
+}
+
+export function getLiveHeat(nowMs = Date.now(), maxAgeMs = 4500): LiveHeatSnapshot | null {
+    const storage = getStorage();
+    if (!storage) return null;
+    try {
+        const raw = storage.getItem(LIVE_HEAT_STORAGE_KEY);
+        if (!raw) return null;
+        const parsed: unknown = JSON.parse(raw);
+        if (typeof parsed !== "object" || parsed === null) return null;
+        const candidate = parsed as Record<string, unknown>;
+        const tag = typeof candidate.tag === "string" ? sanitizeRacerName(candidate.tag) : "";
+        const vehicle = candidate.vehicle === "bike" ? "bike" : candidate.vehicle === "car" ? "car" : null;
+        const phase = candidate.phase === "countdown" || candidate.phase === "playing" ? candidate.phase : null;
+        const updatedAt = typeof candidate.updatedAt === "number" && Number.isFinite(candidate.updatedAt)
+            ? candidate.updatedAt
+            : null;
+        if (!tag || !vehicle || !phase || updatedAt === null || nowMs - updatedAt > maxAgeMs) {
+            return null;
+        }
+        const stage = candidate.stage === 3 ? 3 : candidate.stage === 2 ? 2 : 1;
+        const totalScore = typeof candidate.totalScore === "number" && Number.isFinite(candidate.totalScore)
+            ? Math.max(0, Math.floor(candidate.totalScore))
+            : 0;
+        const pendingPoints = typeof candidate.pendingPoints === "number" && Number.isFinite(candidate.pendingPoints)
+            ? Math.max(0, Math.floor(candidate.pendingPoints))
+            : 0;
+        const multiplier = typeof candidate.multiplier === "number" && Number.isFinite(candidate.multiplier)
+            ? Math.max(1, Math.floor(candidate.multiplier))
+            : 1;
+        const timeRemaining = typeof candidate.timeRemaining === "number" && Number.isFinite(candidate.timeRemaining)
+            ? Math.max(0, candidate.timeRemaining)
+            : 0;
+        const validStatuses: LiveHeatStatus[] = ["countdown", "safe", "at-risk", "bank-or-bust", "banked", "wiped"];
+        const status: LiveHeatStatus = validStatuses.includes(candidate.status as LiveHeatStatus)
+            ? (candidate.status as LiveHeatStatus)
+            : "safe";
+        const eventPoints = typeof candidate.eventPoints === "number" && Number.isFinite(candidate.eventPoints)
+            ? Math.max(0, Math.floor(candidate.eventPoints))
+            : 0;
+        return {
+            tag,
+            vehicle,
+            phase,
+            stage,
+            totalScore,
+            pendingPoints,
+            multiplier,
+            timeRemaining,
+            status,
+            eventPoints,
+            updatedAt,
+        };
+    } catch {
+        return null;
+    }
 }

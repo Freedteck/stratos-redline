@@ -1,7 +1,7 @@
 export const GAME_CONFIG = {
     trackWidth: 600,
     baseSpeed: 320,
-    maxSpeed: 950,
+    maxSpeed: 980,
     initialZoneWidth: 96,
     minZoneWidth: 38,
     zoneShrinkFactor: 0.89,

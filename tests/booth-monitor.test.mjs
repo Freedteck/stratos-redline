@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 const { mountBoothMonitor } = await import("../src/boothMonitor.ts");
-const { DAILY_RUNS_STORAGE_KEY, LEADERBOARD_STORAGE_KEY } = await import("../src/leaderboard.ts");
+const { DAILY_RUNS_STORAGE_KEY, LEADERBOARD_STORAGE_KEY, LIVE_HEAT_STORAGE_KEY } = await import("../src/leaderboard.ts");
 
 function makeElement(tagName = "div") {
     const props = {};
@@ -36,7 +36,7 @@ function createMonitorFixture(initialEntries) {
         },
     });
 
-    const ids = ["boothMonitor", "dailyLeaderAvatar", "dailyLeaderTag", "dailyLeaderScore", "dailyLeaderStreak", "dailyLeaderLabel", "boothBoardList", "boothBoardStatus"];
+    const ids = ["boothMonitor", "boothLiveHeat", "dailyLeaderAvatar", "dailyLeaderTag", "dailyLeaderScore", "dailyLeaderStreak", "dailyLeaderLabel", "boothBoardList", "boothBoardStatus"];
     const elements = Object.fromEntries(ids.map((id) => [id, makeElement(id === "boothBoardList" ? "ol" : "div")]));
     const documentRef = {
         getElementById: (id) => elements[id] ?? null,
@@ -136,6 +136,39 @@ test("booth monitor refreshes immediately on storage events and by its offline p
         fixture.values.set(LEADERBOARD_STORAGE_KEY, JSON.stringify([urgentEntry]));
         fixture.listeners.focus();
         assert.equal(fixture.elements.dailyLeaderTag.textContent, "FAST");
+        dispose();
+    } finally {
+        fixture.restoreStorage();
+    }
+});
+
+test("renders a live bank-or-bust stack without duel callouts", () => {
+    const fixture = createMonitorFixture([]);
+    try {
+        const now = Date.now();
+        fixture.values.set(LIVE_HEAT_STORAGE_KEY, JSON.stringify({
+            tag: "RACER-09",
+            vehicle: "bike",
+            phase: "playing",
+            stage: 2,
+            totalScore: 350,
+            pendingPoints: 1240,
+            multiplier: 8,
+            timeRemaining: 12.4,
+            status: "bank-or-bust",
+            eventPoints: 0,
+            updatedAt: now,
+            rival: { tag: "PREVIOUS", score: 900 },
+        }));
+        const dispose = mountBoothMonitor(fixture.documentRef, fixture.windowRef);
+
+        const banner = fixture.elements.boothLiveHeat;
+        assert.equal(banner.hidden, false);
+        assert.equal(banner.dataset.status, "bank-or-bust");
+        assert.equal(banner.children[0].children[1].children[0].textContent, "LIVE ON CABINET · STAGE 2/3");
+        assert.equal(banner.children[1].children[0].textContent, "8x · 1240 UNBANKED · BANK OR BUST");
+        assert.equal(banner.children[1].children[1].textContent, "VAULT 350 · 13s LEFT");
+        assert.doesNotMatch(JSON.stringify(banner), /RIVAL|PREVIOUS|CHALLENGE/);
         dispose();
     } finally {
         fixture.restoreStorage();
