@@ -2,6 +2,10 @@
 
 **Ride the Redline · Bank Before Wipeout — a zero-dependency 2.5D three-lane arcade booth racer built for the Cloud9 × JetBrains "Sky's the Limit" Hackathon (`Category 3: Event Mini Game`).**
 
+- **Play Live (Player Cabinet):** https://stratos-redline.vercel.app/
+- **Live Arena Monitor (Second Screen):** https://stratos-redline.vercel.app/?board=1
+- **AI Workflow Case Study:** [`AI_SHOWCASE.md`](./AI_SHOWCASE.md)
+
 Every 75-second run is a live nerve test between **greed and discipline**: pick your machine (**`GT SUPERCAR`** or **`APEX SUPERBIKE`**), thread high-speed highway chicanes to stack mint Nitro Cores and **Near-Miss (`CLOSE +points`)** graze bonuses up to an **`8x` multiplier**, or hit **`BANK TO VAULT`** to lock your unbanked stack into your Vault Score before an amber **EMP Strip (`-35%` Car / `-50%` Bike)**, a crimson **Roadblock Wipeout (`0`)**, or the **`0.0s` Checkered Flag** wipes everything on the table.
 
 ---
