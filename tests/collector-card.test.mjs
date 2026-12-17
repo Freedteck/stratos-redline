@@ -75,7 +75,7 @@ test("assigns original run archetypes using prioritized stat thresholds", () => 
         totalScore: 1000,
         unbankedLost: 250,
         cashOuts: 3,
-    }).title, "CALCULATED BANKER");
+    }).title, "CALCULATED SAVER");
 
     assert.equal(computeArchetype({
         ...baseStats,
@@ -118,7 +118,10 @@ test("renders requested card content and defines zero-attempt accuracy as zero",
     ));
     assert.ok(labels.includes("STRATOS REDLINE"));
     assert.ok(labels.includes("C9"));
-    assert.ok(labels.includes("CALCULATED BANKER"));
+    assert.ok(labels.includes("CALCULATED SAVER"));
+    assert.ok(labels.includes("SAVED POINTS"));
+    assert.ok(labels.includes("SAVES"));
+    assert.ok(labels.includes("POINTS LOST"));
     assert.ok(labels.includes("ROOKIE"));
     assert.ok(labels.includes(getCollectorRunCode({
         ...baseStats,

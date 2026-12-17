@@ -1,3 +1,4 @@
+import { getSpeedProgress } from "./config";
 import type { VehicleType } from "./highwayGeometry";
 
 const MUSIC_GAIN = 0.3;
@@ -509,7 +510,7 @@ export class StratosAudio {
 
     public updateEngine(speed: number, streak: number, steering = 0, vehicle: VehicleType = "car"): void {
         if (!this.musicActive || !this.ctx || !this.engineLoopSource) return;
-        const speedNorm = Math.max(0, Math.min(1, (speed - 320) / 630));
+        const speedNorm = getSpeedProgress(speed);
         const streakBoost = Math.min(0.14, Math.max(0, streak) * 0.018);
         const steerDelta = Math.min(0.02, Math.abs(steering) * 0.02);
         const isBike = vehicle === "bike";

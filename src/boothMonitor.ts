@@ -154,15 +154,15 @@ function formatLiveHeatHeadline(liveHeat: LiveHeatSnapshot): string {
         return liveHeat.eventPoints > 0 ? `STACK LOST · -${liveHeat.eventPoints}` : "ROADBLOCK WIPEOUT";
     }
     if (liveHeat.status === "banked" && liveHeat.eventPoints > 0) {
-        return `BANKED +${liveHeat.eventPoints} TO VAULT`;
+        return `SAVED +${liveHeat.eventPoints} POINTS`;
     }
     if (liveHeat.status === "bank-or-bust" && liveHeat.pendingPoints > 0) {
-        return `${liveHeat.multiplier}x · ${liveHeat.pendingPoints} UNBANKED · BANK OR BUST`;
+        return `${liveHeat.multiplier}x · ${liveHeat.pendingPoints} AT RISK · SAVE OR LOSE`;
     }
     if (liveHeat.pendingPoints > 0) {
-        return `${liveHeat.multiplier}x · ${liveHeat.pendingPoints} UNBANKED`;
+        return `${liveHeat.multiplier}x · ${liveHeat.pendingPoints} AT RISK`;
     }
-    return "VAULT SAFE · BUILDING STACK";
+    return "SAVED POINTS · BUILDING STACK";
 }
 
 function renderLiveHeat(
@@ -217,7 +217,7 @@ function renderLiveHeat(
     const telemetry = createCell(
         documentRef,
         "live-heat-telemetry",
-        `VAULT ${liveHeat.totalScore} · ${Math.ceil(liveHeat.timeRemaining)}s LEFT`
+        `SAVED ${liveHeat.totalScore} · ${Math.ceil(liveHeat.timeRemaining)}s LEFT`
     );
     callout.append(stack, telemetry);
 

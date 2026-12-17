@@ -224,7 +224,7 @@ export function renderCollectorCard(
 
     ctx.fillStyle = "#7f94ac";
     ctx.font = `italic 800 13px ${raceFont}`;
-    ctx.fillText("VAULT FINAL SCORE", 58, 298);
+    ctx.fillText("SAVED POINTS", 58, 298);
     ctx.fillStyle = "#ffffff";
     const score = String(stats.totalScore);
     ctx.font = `400 ${Math.min(50, 370 / (score.length * 0.62))}px ${displayFont}`;
@@ -232,9 +232,9 @@ export function renderCollectorCard(
 
     const metrics = [
         ["BEST STREAK", String(stats.maxStreak)],
-        ["CASH-OUTS", String(stats.cashOuts)],
+        ["SAVES", String(stats.cashOuts)],
         ["ACCURACY", `${accuracy}%`],
-        ["UNBANKED LOST", String(stats.unbankedLost)],
+        ["POINTS LOST", String(stats.unbankedLost)],
     ];
     metrics.forEach(([label, value], index) => {
         const x = 526 + (index % 2) * 119;
@@ -321,7 +321,7 @@ export function createCollectorCardCaption(stats: RunStats, tag?: string, vehicl
     const archetype = computeArchetype(stats);
     const rarity = computeCardRarity(stats);
     const vehicleLabel = VEHICLE_SPECS[vehicle].label;
-    return `STRATOS REDLINE · ${playerTag} (${vehicleLabel}) scored ${stats.totalScore} · ${rarity.title} · ${archetype.title} · ${getCollectorRunCode(stats)} · best streak ${stats.maxStreak} · ${stats.cashOuts} cash-outs`;
+    return `STRATOS REDLINE · ${playerTag} (${vehicleLabel}) scored ${stats.totalScore} · ${rarity.title} · ${archetype.title} · ${getCollectorRunCode(stats)} · best streak ${stats.maxStreak} · ${stats.cashOuts} saves`;
 }
 
 export function downloadCollectorCard(

@@ -314,6 +314,40 @@ a:focus-visible {
     pointer-events: auto;
 }
 
+.cash-out-content {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.9em;
+    transform: skewX(12deg);
+}
+
+.button-keycap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 3.8em;
+    min-height: 2em;
+    padding: 0.18em 0.52em;
+    border: 1px solid rgba(3, 17, 30, 0.35);
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    background: rgba(3, 17, 30, 0.22);
+    color: inherit;
+    font-family: var(--font-data);
+    font-size: 0.55em;
+    font-style: normal;
+    font-weight: 800;
+    letter-spacing: 0.06em;
+    line-height: 1;
+}
+
+@media (pointer: coarse), (max-width: 768px), (orientation: portrait) {
+    #cashOutBtn .button-keycap {
+        display: none;
+    }
+}
+
 #cashOutBtn:hover:not(:disabled) {
     transform: skewX(-12deg) translateY(-1px);
     box-shadow: 0 0 2.6cqw rgba(84, 212, 255, 0.65);
@@ -331,12 +365,22 @@ a:focus-visible {
     cursor: not-allowed;
 }
 
-#cashOutBtn[data-urgent="true"]:not(:disabled) {
+#cashOutBtn[data-urgent="true"]:not(:disabled):not([data-first-risk="true"]) {
     border-color: #ffe28a;
     background: linear-gradient(180deg, #ffd463, #ff536d);
     color: #16070c;
     box-shadow: 0 0 2.8cqw rgba(255, 83, 109, 0.75);
     animation: cashout-urgent-pulse 380ms ease-in-out infinite alternate;
+}
+
+#cashOutBtn[data-first-risk="true"] {
+    animation: cashout-first-risk 520ms ease-out both;
+}
+
+@keyframes cashout-first-risk {
+    0% { filter: brightness(0.94); box-shadow: 0 0 0 rgba(112, 243, 208, 0); }
+    58% { filter: brightness(1.12); box-shadow: 0 0 2.2cqw rgba(112, 243, 208, 0.72); }
+    100% { filter: brightness(1); box-shadow: 0 0 2.0cqw rgba(0, 174, 239, 0.42); }
 }
 
 @keyframes cashout-urgent-pulse {
@@ -345,11 +389,50 @@ a:focus-visible {
 }
 
 .action-hint {
-    color: rgba(200, 224, 244, 0.84);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.7em;
+    color: rgba(200, 224, 244, 0.88);
     font-family: var(--font-data);
     font-size: clamp(9px, 0.8cqw, 11px);
     letter-spacing: 0.06em;
     text-shadow: 0 1px 6px #040b16;
+}
+
+.hint-group {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35em;
+}
+
+.hint-or,
+.hint-sep {
+    opacity: 0.55;
+}
+
+.hint-keycap {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 1.9em;
+    padding: 0.16em 0.45em;
+    border: 1px solid rgba(147, 212, 255, 0.38);
+    border-bottom-width: 2px;
+    border-radius: 3px;
+    background: rgba(7, 17, 30, 0.82);
+    color: #e8f6ff;
+    font-family: var(--font-data);
+    font-size: 0.92em;
+    font-weight: 800;
+    line-height: 1.1;
+}
+
+.arrow-keycap {
+    min-width: 2.1em;
+    min-height: 1.9em;
+    padding: 0.18em 0.4em;
+    font-size: 0.95em;
 }
 
 .action-hint-touch { display: none; }
@@ -2120,6 +2203,19 @@ body[data-view="board"] > .stage {
         letter-spacing: 0.1em;
         transform: none;
         backdrop-filter: blur(8px);
+    }
+
+    #cashOutBtn:active:not(:disabled) {
+        transform: translateY(1px) scale(0.98);
+    }
+
+    .cash-out-content {
+        transform: none;
+    }
+
+    .button-keycap {
+        min-height: 1.8em;
+        padding: 0.16em 0.45em;
     }
 
     #cashOutBtn:disabled {

@@ -1,23 +1,23 @@
 # STRATOS REDLINE
 
-**Ride the Redline · Bank Before Wipeout. A zero-dependency 2.5D three-lane arcade booth racer built for the Cloud9 × JetBrains "Sky's the Limit" Hackathon (`Category 3: Event Mini Game`).**
+**Ride the Redline · Save Points Before Wipeout. A zero-dependency 2.5D three-lane arcade booth racer built for the Cloud9 × JetBrains "Sky's the Limit" Hackathon (`Category 3: Event Mini Game`).**
 
 - **Play Live (Player Cabinet):** https://stratos-redline.vercel.app/
 - **Live Arena Monitor (Second Screen):** https://stratos-redline.vercel.app/?board=1
 - **AI Workflow Case Study:** [`AI_SHOWCASE.md`](./AI_SHOWCASE.md)
 
-Every 75-second run is a live nerve test between **greed and discipline**: pick your machine (**`GT SUPERCAR`** or **`APEX SUPERBIKE`**), thread high-speed highway chicanes to stack mint Nitro Cores and **Near-Miss (`CLOSE +points`)** graze bonuses up to an **`8x` multiplier**, or hit **`BANK TO VAULT`** to lock your unbanked stack into your Vault Score before an amber **EMP Strip (`-35%` Car / `-50%` Bike)**, a crimson **Roadblock Wipeout (`0`)**, or the **`0.0s` Checkered Flag** wipes everything on the table.
+Each 75-second run is a live nerve test between **greed and discipline**: choose the **`GT SUPERCAR`** or **`APEX SUPERBIKE`**, collect Nitro Cores and **Near-Miss (`CLOSE +points`)** bonuses to build an **`8x` multiplier**, then press **`SAVE POINTS`** to move **`POINTS AT RISK`** into **`SAVED POINTS`**. A Roadblock Wipeout or the **`0.0s`** finish can erase points that have not been saved.
 
 ---
 
 ## Why It Works on a Live Cloud9 × JetBrains Event Floor
 
 - **Attract Screen and Vehicle Choice**: The start screen runs a deterministic AI driver on the 2.5D highway, with rumble curbs, overhead gantries, a `STRATOS REDLINE` marquee, and an F1-style five-light start sequence. Choose the **`GT SUPERCAR`** (armored `49px` chassis, `-35%` EMP drain) or **`APEX SUPERBIKE`** (leaning `34px` motorcycle, `+25%` Near-Miss bonus, `-50%` EMP drain) from the launch dock while the attract race is running.
-- **True Motorsport Cockpit HUD**: Skewed corner telemetry plates (`STAGE`, top-center arcade `TIME` clock, `VAULT SCORE` with live `BEAT #N` target chaser, `AT-RISK STACK` + `MULT` reactor, and a digital `KM/H` speedometer + curved RPM/Boost tachometer + Gear indicator).
-- **Dual-Screen Live Arena Broadcast, No Wi-Fi Needed**: Open the game on the player station and `?board=1` in a second window on the overhead TV. The monitor shows the Top-3 podium, `#4–#12` challengers, today's fastest driver, and recent runs. During a race, it shows the current driver, vehicle, stage, unbanked stack, vault score, and time remaining. It returns to the standings after the run. Both screens sync through `localStorage` and work offline.
+- **True Motorsport Cockpit HUD**: Skewed corner telemetry plates show the stage, race time, saved points, points at risk, multiplier, live `BEAT #N` target, and a digital `KM/H` speedometer with RPM, boost, and gear indicators.
+- **Dual-Screen Live Arena Broadcast, No Wi-Fi Needed**: Open the game on the player station and `?board=1` in a second window on the overhead TV. The monitor shows the Top-3 podium, `#4–#12` challengers, today's fastest driver, and recent runs. During a race, it shows the current driver, vehicle, stage, points at risk, saved points, and time remaining. It returns to the standings after the run. Both screens sync through `localStorage` and work offline.
 - **Frictionless Multi-Visitor Kiosk Handoff**:
   - Auto-generates unique callsigns (`RACER-01`, `RACER-02`, …) with optional `1–12` character custom Driver Callsigns before or after a run.
-  - **`RACE AGAIN [SPACE]`** lets the same driver run an instant rematch; **`NEW RACER`** (or the automatic `25s` inactivity timer) resets cleanly to `attract` with the next callsign ready.
+  - **`RACE AGAIN`** with a compact desktop `SPACE` keycap lets the same driver run an instant rematch; **`NEW RACER`** (or the automatic `25s` inactivity timer) resets cleanly to `attract` with the next callsign ready.
   - Staff-safe two-click **`Reset Board`** (`Confirm Reset?`) clears test runs and resets numbering cleanly back to `RACER-01`.
 - **Collectible End-of-Run Card (`800×420` PNG + Native Share)**: Renders a rarity-tiered (`ROOKIE` / `CIRCUIT` / `APEX` / `OVERDRIVE`) motorsport Collector Card (`stratos-redline-card.png`) with deterministic cyber-racer helmet avatar, **`GT SUPERCAR` / `APEX SUPERBIKE`** class badge & silhouette watermark, run archetype, local `JetBrains × Cloud9` event lockup, and stable edition code (`RUN #042`). Supports `navigator.share` with automatic PNG download + clipboard caption fallback.
 - **100% Offline Audio & Bundled Assets**: Real `CC0 1.0 Public Domain` `.ogg` soundtrack loops, vehicle-tuned revving engine loop, and start-gantry SFX (`public/audio/` + `CREDITS.md`) paired with crisp low-pass filtered Web Audio road SFX routed through a shared `DynamicsCompressorNode` (`6:1` ratio) with `"CLICK FOR SOUND"` unlock status, locally bundled SIL OFL `.woff2` fonts (`Russo One`, `Barlow Condensed`, `JetBrains Mono`), and local `public/logos/` SVGs.
@@ -30,8 +30,8 @@ Every 75-second run is a live nerve test between **greed and discipline**: pick 
 | :--- | :--- | :--- |
 | **Start Race** | `Space`, `Enter`, or click **START RACE** | Tap **START RACE** |
 | **Select Vehicle** | Click **`GT CAR`** or **`SUPERBIKE`** in launch dock | Tap **`GT CAR`** or **`SUPERBIKE`** |
-| **Steer Lanes** | `A` / `D`, `←` / `→`, or click Left / Center / Right lane | Tap **`◀ LEFT`** / **`RIGHT ▶`**, tap lane, or swipe |
-| **Bank to Vault** | `Space`, `Shift`, `E`, `Right-Click`, or **BANK TO VAULT** | Tap prominent **`BANK TO VAULT`** button |
+| **Steer Lanes** | `A` / `D`, `←` / `→`, or click Left / Center / Right lane | Tap lanes or swipe |
+| **Save Points** | `Space`, `Shift`, `E`, `Right-Click`, or **SAVE POINTS** | Tap prominent **`SAVE POINTS`** button |
 | **Mute / Unmute Audio** | Top-bar speaker toggle | Top-bar speaker toggle |
 
 *(All gameplay keyboard shortcuts are automatically suppressed while typing in Racer ID inputs.)*
@@ -40,9 +40,11 @@ Every 75-second run is a live nerve test between **greed and discipline**: pick 
 
 ## 3 Escalating Stages (`75.0s` Total)
 
-1. **`0–25s` · STAGE 1: STRATOS RUSH**: `320` base speed (`160+ KM/H`), twin core lines (`100` pts base), and introductory EMP Strip splits.
-2. **`25–50s` · STAGE 2: SHIFT & WEAVE**: `620` speed (`260+ KM/H`), `2`-lane Chicane Gates, and Double EMP walls with `150`-pt Nitro Cores threaded through the safe lane.
-3. **`50–75s` · STAGE 3: FINAL OVERDRIVE**: `980` max speed (`390+ KM/H`), Overdrive Gauntlets (`225`-pt cores), Near-Miss graze opportunities, and a final-eight-second checkered-flag **`BANK NOW!`** alarm before the `0.0s` flag.
+Speed follows one continuous eased curve, `480 + 740 × (elapsed / 75)^1.7`, from `480` at the start to `1220` at the finish. It rises more gently early and more quickly later, with no speed jump at the stage markers. The 75-second run remains within Category 3's guidance of ideally under three minutes.
+
+1. **`0–25s` · STAGE 1: STRATOS RUSH**: speed rises from `480` to about `594` (about `180–220 KM/H` before streak bonus), with twin core lines (`100` pts base) and introductory EMP Strip splits.
+2. **`25–50s` · STAGE 2: SHIFT & WEAVE**: speed rises from about `594` to `851` (about `220–311 KM/H` before streak bonus), with `2`-lane Chicane Gates and Double EMP walls with `150`-pt Nitro Cores threaded through the safe lane.
+3. **`50–75s` · STAGE 3: FINAL OVERDRIVE**: speed rises from about `851` to the `1220` max (about `311–440 KM/H` before streak bonus), with Overdrive Gauntlets (`225`-pt cores), Near-Miss graze opportunities, and a final-eight-second checkered-flag save alarm before the `0.0s` flag.
 
 ---
 

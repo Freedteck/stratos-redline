@@ -1,14 +1,9 @@
 export const GAME_CONFIG = {
-    trackWidth: 600,
-    baseSpeed: 320,
-    maxSpeed: 980,
-    initialZoneWidth: 96,
-    minZoneWidth: 38,
-    zoneShrinkFactor: 0.89,
-    reticleHalfWidth: 3,
-    hitForgivenessPx: 7,
-    edgeMargin: 12,
-    minZoneJump: 140,
-    chokeLockoutSec: 1.0,
+    baseSpeed: 480,
+    maxSpeed: 1220,
     roundDurationSec: 75.0,
 } as const;
+
+export function getSpeedProgress(speed: number): number {
+    return Math.max(0, Math.min(1, (speed - GAME_CONFIG.baseSpeed) / (GAME_CONFIG.maxSpeed - GAME_CONFIG.baseSpeed)));
+}

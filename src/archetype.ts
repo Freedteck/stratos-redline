@@ -41,7 +41,7 @@ export function computeArchetype(stats: RunStats): RunArchetype {
         stats.unbankedLost <= stats.totalScore * 0.25
     ) {
         return {
-            title: "CALCULATED BANKER",
+            title: "CALCULATED SAVER",
             subtitle: "Every risk had a number behind it.",
             accent: "#71e6c1",
         };

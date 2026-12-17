@@ -7,14 +7,14 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="description" content="STRATOS REDLINE: Ride the Redline, Bank Before Wipeout. Zero-dependency 2.5D arcade highway booth racer with GT SUPERCAR & APEX SUPERBIKE, offline dual-monitor Top-12 arena broadcast, and collectible PNG cards." />
+    <meta name="description" content="STRATOS REDLINE: Ride the Redline, Save Points Before Wipeout. Zero-dependency 2.5D arcade highway booth racer with GT SUPERCAR & APEX SUPERBIKE, offline dual-monitor Top-12 arena broadcast, and collectible PNG cards." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="STRATOS REDLINE: Cloud9 × JetBrains Arcade Booth Racer" />
-    <meta property="og:description" content="75-second 2.5D highway greed-vs-vault arcade racer with GT SUPERCAR & APEX SUPERBIKE, live 60fps attract autopilot, and offline ?board=1 arena broadcast." />
+    <meta property="og:description" content="75-second 2.5D highway racer built around saving points before a wipeout, with GT SUPERCAR & APEX SUPERBIKE, live 60fps attract autopilot, and offline ?board=1 arena broadcast." />
     <meta property="og:url" content="https://stratos-redline.vercel.app/" />
     <meta name="twitter:card" content="summary" />
     <meta name="twitter:title" content="STRATOS REDLINE: Cloud9 × JetBrains Arcade Booth Racer" />
-    <meta name="twitter:description" content="Ride the Redline · Bank Before Wipeout. Zero-dependency 2.5D arcade booth racer with GT SUPERCAR & APEX SUPERBIKE." />
+    <meta name="twitter:description" content="Ride the Redline · Save Points Before Wipeout. Zero-dependency 2.5D arcade booth racer with GT SUPERCAR & APEX SUPERBIKE." />
     <title>STRATOS REDLINE</title>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="stylesheet" href="/src/cabinet.css" />
@@ -67,19 +67,43 @@
 
         <div class="play-action">
             <div class="drive-controls">
-                <button id="laneLeftBtn" type="button" aria-label="Steer left">◀ LEFT</button>
-                <button id="cashOutBtn" type="button" disabled>BANK TO VAULT</button>
-                <button id="laneRightBtn" type="button" aria-label="Steer right">RIGHT ▶</button>
+                <button id="laneLeftBtn" type="button" aria-label="Steer left">
+                    <kbd class="button-keycap arrow-keycap" aria-hidden="true">◀</kbd>
+                </button>
+                <button id="cashOutBtn" type="button" disabled aria-keyshortcuts="Space">
+                    <span class="cash-out-content">
+                        <span>SAVE POINTS</span>
+                        <kbd class="button-keycap" aria-hidden="true">SPACE</kbd>
+                    </span>
+                </button>
+                <button id="laneRightBtn" type="button" aria-label="Steer right">
+                    <kbd class="button-keycap arrow-keycap" aria-hidden="true">▶</kbd>
+                </button>
             </div>
-            <div class="action-hint action-hint-desktop">STEER: A / D / ARROWS / CLICK LANE · BANK: SPACE / SHIFT / RIGHT-CLICK</div>
-            <div class="action-hint action-hint-touch">TAP OR SWIPE LANES · TAP BANK TO VAULT BEFORE 0.0s</div>
+            <div class="action-hint action-hint-desktop" aria-label="Controls: Arrow keys or A and D to steer, Space or Shift to save points">
+                <span class="hint-group">
+                    <kbd class="hint-keycap">◀</kbd>
+                    <kbd class="hint-keycap">▶</kbd>
+                    <span class="hint-or">/</span>
+                    <kbd class="hint-keycap">A</kbd>
+                    <kbd class="hint-keycap">D</kbd>
+                </span>
+                <span class="hint-sep" aria-hidden="true">·</span>
+                <span class="hint-group">
+                    <kbd class="hint-keycap">SPACE</kbd>
+                    <span class="hint-or">/</span>
+                    <kbd class="hint-keycap">SHIFT</kbd>
+                    <span>SAVE POINTS</span>
+                </span>
+            </div>
+            <div class="action-hint action-hint-touch">TAP OR SWIPE LANES · TAP SAVE POINTS BEFORE 0.0s</div>
         </div>
 
         <section id="gameOverlay" class="game-overlay" data-phase="attract">
             <div id="attractView">
                 <p class="eyebrow">CLOUD9 × JETBRAINS · EVENT CABINET</p>
                 <h1 class="marquee-title">STRATOS REDLINE</h1>
-                <p class="marquee-tagline">RIDE THE REDLINE · BANK BEFORE WIPEOUT</p>
+                <p class="marquee-tagline">RIDE THE REDLINE · SAVE POINTS BEFORE WIPEOUT</p>
 
                 <div class="legend-strip" aria-label="Road entities">
                     <span class="legend-badge is-core"><span class="legend-icon">◆</span><span>NITRO CORE +PTS</span></span>
@@ -109,7 +133,7 @@
 
                 <div class="live-demo-pill">
                     <span class="live-demo-dot" aria-hidden="true"></span>
-                    <span>LIVE AUTOPILOT PREVIEW · 75s · 3 STAGES · BANK BEFORE 0.0s</span>
+                    <span>LIVE AUTOPILOT PREVIEW · 75s · 3 STAGES · SAVE POINTS BEFORE 0.0s</span>
                 </div>
             </div>
 
@@ -129,7 +153,7 @@
             <div id="gameoverView" hidden>
                 <div class="result-hero">
                     <div class="final-score-block">
-                        <span class="final-score-label">VAULT FINAL SCORE</span>
+                        <span class="final-score-label">SAVED POINTS</span>
                         <strong id="finalScore">0</strong>
                     </div>
                     <div class="archetype-summary">
@@ -141,9 +165,9 @@
 
                 <div class="stat-strip">
                     <div class="stat-cell"><span>BEST STREAK</span><strong id="maxStreak">0</strong></div>
-                    <div class="stat-cell"><span>CASH-OUTS</span><strong id="cashOuts">0</strong></div>
+                    <div class="stat-cell"><span>SAVES</span><strong id="cashOuts">0</strong></div>
                     <div class="stat-cell"><span>ACCURACY</span><strong id="accuracy">0%</strong></div>
-                    <div class="stat-cell"><span>UNBANKED LOST</span><strong id="unbankedLost">0</strong></div>
+                    <div class="stat-cell"><span>POINTS LOST</span><strong id="unbankedLost">0</strong></div>
                     <span id="hits" hidden>0</span>
                     <span id="chokes" hidden>0</span>
                 </div>
@@ -153,7 +177,9 @@
                 </div>
 
                 <div class="result-actions">
-                    <button id="playAgainBtn" type="button"><span>RACE AGAIN <span class="keycap-inline">[SPACE]</span></span></button>
+                    <button id="playAgainBtn" type="button" aria-keyshortcuts="Space">
+                        <span>RACE AGAIN <kbd class="button-keycap" aria-hidden="true">SPACE</kbd></span>
+                    </button>
                     <button id="newRacerBtn" type="button"><span>NEW RACER</span></button>
                     <button id="shareCardBtn" type="button"><span>SHARE CARD</span></button>
                     <button id="downloadCardBtn" type="button"><span>DOWNLOAD PNG</span></button>

@@ -1,4 +1,5 @@
 import { HIGHWAY_STAGE_NAMES, type HighwayEntity, type HighwayState } from "./highway";
+import { getSpeedProgress } from "./config";
 import {
     BIKE_HALF_WIDTH,
     CAR_FRONT_EXTENT,
@@ -43,18 +44,18 @@ function getMultiplier(streak: number): number {
     return 1;
 }
 
-function getDisplayKmh(speed: number, streak: number): number {
-    const speedNorm = Math.max(0, Math.min(1, (speed - 320) / 630));
-    const boostBonus = Math.min(28, streak * 3.5);
-    return Math.round(160 + speedNorm * 220 + boostBonus);
+export function getDisplayKmh(speed: number, streak: number): number {
+    const speedNorm = getSpeedProgress(speed);
+    const boostBonus = Math.min(32, streak * 4);
+    return Math.round(180 + speedNorm * 260 + boostBonus);
 }
 
 function getGear(kmh: number): number {
-    if (kmh >= 355) return 6;
-    if (kmh >= 310) return 5;
-    if (kmh >= 265) return 4;
-    if (kmh >= 225) return 3;
-    if (kmh >= 190) return 2;
+    if (kmh >= 405) return 6;
+    if (kmh >= 355) return 5;
+    if (kmh >= 305) return 4;
+    if (kmh >= 255) return 3;
+    if (kmh >= 210) return 2;
     return 1;
 }
 
@@ -214,12 +215,13 @@ function drawStadium(
 function drawRoad(
     ctx: CanvasRenderingContext2D,
     state: HighwayState,
-    nowSec: number,
+    _nowSec: number,
     height: number,
     roadTop: number,
     unitScale: number
 ): void {
     const stageAccent = getStageAccent(state.stage);
+    const speedEnergy = getSpeedProgress(state.speed);
     const roadLength = height - roadTop;
     const topLeft = (WIDTH - roadWidthAt(0)) / 2;
     const bottomLeft = (WIDTH - roadWidthAt(1)) / 2;
@@ -298,7 +300,7 @@ function drawRoad(
         const halfW = (8 + s * 34) * unitScale;
         const h = (3 + s * 13) * unitScale;
         ctx.strokeStyle = stageAccent;
-        ctx.globalAlpha = 0.06 + s * 0.18;
+        ctx.globalAlpha = 0.06 + s * (0.18 + speedEnergy * 0.14);
         ctx.lineWidth = (1.2 + s * 2.2) * unitScale;
         ctx.beginPath();
         ctx.moveTo(WIDTH / 2 - halfW, y + h);
@@ -336,13 +338,12 @@ function drawRoad(
 
     // Straight perspective neon outer barrier rails aligned cleanly to curb outer edge
     const streakEnergy = Math.min(1, state.streak / 10);
-    const speedEnergy = Math.max(0, (state.speed - 320) / 630);
     ctx.save();
     ctx.strokeStyle = stageAccent;
-    ctx.lineWidth = 2.4 * unitScale;
-    ctx.globalAlpha = 0.58 + streakEnergy * 0.28;
+    ctx.lineWidth = (2.4 + speedEnergy * 0.8) * unitScale;
+    ctx.globalAlpha = 0.56 + Math.max(speedEnergy * 0.22, streakEnergy * 0.28);
     ctx.shadowColor = stageAccent;
-    ctx.shadowBlur = (6 + streakEnergy * 8) * unitScale;
+    ctx.shadowBlur = (6 + speedEnergy * 8 + streakEnergy * 8) * unitScale;
     ctx.beginPath();
     ctx.moveTo(topLeft - 6, roadTop);
     ctx.lineTo(bottomLeft - 19, height);
@@ -351,16 +352,16 @@ function drawRoad(
     ctx.stroke();
     ctx.restore();
 
-    // Peripheral speed streaks outside the barriers
-    const lineCount = 5 + Math.round(11 * Math.max(speedEnergy, streakEnergy));
+    // Peripheral speed streaks outside the barriers, locked to accumulated roadOffset
+    const lineCount = 6 + Math.round(14 * Math.max(speedEnergy, streakEnergy));
     for (let i = 0; i < lineCount; i++) {
         const side = i % 2 === 0 ? -1 : 1;
-        const u = ((nowSec * (0.55 + speedEnergy * 0.65) + i * 0.137) % 1);
+        const u = ((scroll * 1.5 + i * 0.137) % 1);
         const s = perspectiveDepth(u);
         const y = roadTop + s * roadLength;
         const edge = WIDTH / 2 + side * (roadWidthAt(s) * 0.5 + 14 + s * 22);
-        const len = (6 + (speedEnergy * 28 + streakEnergy * 20) * (0.35 + s * 0.85)) * unitScale;
-        ctx.globalAlpha = (0.1 + Math.max(speedEnergy, streakEnergy) * 0.45) * Math.min(1, s * 2.2);
+        const len = (8 + (speedEnergy * 38 + streakEnergy * 24) * (0.35 + s * 0.9)) * unitScale;
+        ctx.globalAlpha = (0.12 + Math.max(speedEnergy, streakEnergy) * 0.48) * Math.min(1, s * 2.2);
         ctx.strokeStyle = i % 3 === 0 ? WHITE : stageAccent;
         ctx.lineWidth = (0.9 + s * 1.4) * unitScale;
         ctx.beginPath();
@@ -992,7 +993,7 @@ function drawHud(
         ctx.textAlign = "right";
         ctx.fillStyle = "#9fb8d0";
         ctx.font = `italic 800 ${10 * scale}px ${FONT_RACE}`;
-        ctx.fillText("VAULT", WIDTH - margin - 12 * scale, topY + 18 * scale);
+        ctx.fillText("SAVED POINTS", WIDTH - margin - 12 * scale, topY + 18 * scale);
         ctx.fillStyle = WHITE;
         ctx.font = `400 ${19 * scale}px ${FONT_DISPLAY}`;
         ctx.fillText(String(state.totalScore), WIDTH - margin - 12 * scale, topY + 42 * scale, sideW - 22 * scale);
@@ -1018,12 +1019,12 @@ function drawHud(
         );
         ctx.fillStyle = "#8fb3cf";
         ctx.font = `italic 800 ${10 * scale}px ${FONT_RACE}`;
-        ctx.fillText("AT-RISK", pillX + 16 * scale, pillY + 21 * scale);
+        ctx.fillText("POINTS AT RISK", pillX + 16 * scale, pillY + 21 * scale);
         ctx.fillStyle = riskColor;
         ctx.shadowColor = riskColor;
         ctx.shadowBlur = state.pendingPoints > 0 ? 8 * scale : 0;
         ctx.font = `400 ${18 * scale}px ${FONT_DISPLAY}`;
-        ctx.fillText(String(state.pendingPoints), pillX + 74 * scale, pillY + 23 * scale, pillW * 0.44);
+        ctx.fillText(String(state.pendingPoints), pillX + 108 * scale, pillY + 23 * scale, pillW * 0.44);
         ctx.shadowBlur = 0;
 
         ctx.textAlign = "right";
@@ -1104,7 +1105,7 @@ function drawHud(
     drawSkewPlate(ctx, WIDTH - 278, topY, 246, 56, 12, "rgba(7, 17, 30, 0.82)", "rgba(84, 212, 255, 0.65)", 1.5);
     ctx.fillStyle = "#8fb3cf";
     ctx.font = `italic 800 12px ${FONT_RACE}`;
-    ctx.fillText("VAULT SCORE", WIDTH - 256, topY + 18);
+    ctx.fillText("SAVED POINTS", WIDTH - 256, topY + 18);
     ctx.fillStyle = WHITE;
     ctx.font = `400 26px ${FONT_DISPLAY}`;
     ctx.fillText(String(state.totalScore), WIDTH - 256, topY + 45, 130);
@@ -1128,7 +1129,7 @@ function drawHud(
     drawSkewPlate(ctx, 20, bottomY, 224, 68, 12, "rgba(7, 17, 30, 0.86)", state.pendingPoints > 0 ? riskColor : "rgba(130, 165, 195, 0.35)", 1.5);
     ctx.fillStyle = "#8fb3cf";
     ctx.font = `italic 800 12px ${FONT_RACE}`;
-    ctx.fillText("AT-RISK STACK", 38, bottomY + 19);
+    ctx.fillText("POINTS AT RISK", 38, bottomY + 19);
     ctx.fillStyle = riskColor;
     ctx.shadowColor = riskColor;
     ctx.shadowBlur = state.pendingPoints > 0 ? 10 : 0;
@@ -1159,7 +1160,7 @@ function drawHud(
     // Bottom-Right Digital Speedometer & Curved RPM / Boost Tachometer
     const kmh = getDisplayKmh(state.speed, state.streak);
     const gear = getGear(kmh);
-    const rpmNorm = Math.max(0.14, Math.min(1, (kmh - 140) / 260));
+    const rpmNorm = Math.max(0.14, Math.min(1, (kmh - 160) / 300));
     const gaugeCx = WIDTH - 94;
     const gaugeCy = height - 46;
     const gaugeRadius = 52;
@@ -1223,7 +1224,7 @@ function drawRiskMarquee(
         textColor = "#ffdce2";
         pulse = Math.min(1, (state.wipeoutFlash ?? 0) * 1.6);
     } else if (state.bankingFlash > 0 && (state.lastBankedPoints ?? 0) > 0) {
-        text = `BANKED +${state.lastBankedPoints}`;
+        text = `SAVED +${state.lastBankedPoints}`;
         border = "#70f3d0";
         fill = "rgba(7, 34, 34, 0.9)";
         textColor = "#d9fff4";
@@ -1231,14 +1232,19 @@ function drawRiskMarquee(
     } else if (state.pendingPoints > 0 && multiplier >= 3) {
         const isRedline = multiplier >= 8;
         text = isRedline
-            ? `${multiplier}x · ${state.pendingPoints} UNBANKED · BANK OR BUST`
-            : `${multiplier}x · ${state.pendingPoints} UNBANKED`;
+            ? `${multiplier}x · ${state.pendingPoints} AT RISK · SAVE OR LOSE`
+            : `${multiplier}x · ${state.pendingPoints} AT RISK`;
         border = isRedline ? "#ff536d" : multiplier >= 5 ? "#ffd166" : "#70f3d0";
         fill = isRedline ? "rgba(40, 10, 22, 0.88)" : "rgba(7, 19, 34, 0.86)";
         textColor = isRedline ? "#ffe6ea" : multiplier >= 5 ? "#fff4d2" : "#e5fff7";
         if (isRedline) {
             pulse = 0.82 + (Math.sin(nowSec * 11) + 1) * 0.09;
         }
+    } else if (!demoMode && state.pendingPoints > 0 && state.cashOuts === 0) {
+        text = compact ? "TAP SAVE POINTS" : "PRESS SPACE TO SAVE POINTS";
+        border = "#70f3d0";
+        fill = "rgba(6, 26, 36, 0.9)";
+        textColor = "#d9fff4";
     }
 
     if (!text) return;
@@ -1284,8 +1290,13 @@ export function renderHighway(
         ctx.fillRect(0, 0, WIDTH, height);
     }
 
+    const speedEnergy = getSpeedProgress(state.speed);
+    const speedRumble = speedEnergy > 0.55 ? (speedEnergy - 0.55) * 2.2 : 0;
     ctx.save();
-    ctx.translate(Math.sin(nowSec * 43) * state.shake, Math.cos(nowSec * 37) * state.shake * 0.4);
+    ctx.translate(
+        Math.sin(nowSec * 43) * state.shake + Math.sin(nowSec * 53) * speedRumble * 0.45,
+        Math.cos(nowSec * 37) * state.shake * 0.4 + Math.cos(nowSec * 61) * speedRumble
+    );
     drawRoad(ctx, state, nowSec, height, roadTop, unitScale);
     [...state.entities].sort((a, b) => a.depth - b.depth)
         .forEach((entity) => drawEntity(ctx, entity, height));
@@ -1362,7 +1373,7 @@ export function renderHighway(
         ctx.font = `400 ${compact ? 15 * unitScale : 21}px ${FONT_DISPLAY}`;
         ctx.textAlign = "center";
         ctx.fillText(
-            `FINISH IN ${Math.ceil(state.timeRemaining)}s. BANK ${state.pendingPoints} NOW!`,
+            `FINISH IN ${Math.ceil(state.timeRemaining)}s. SAVE ${state.pendingPoints} NOW!`,
             centerX,
             centerY + 2 * unitScale,
             WIDTH - 32 * unitScale
@@ -1370,7 +1381,7 @@ export function renderHighway(
         ctx.shadowBlur = 0;
         ctx.fillStyle = "#ff9aa9";
         ctx.font = `700 ${compact ? 10 * unitScale : 12}px ${FONT_DATA}`;
-        ctx.fillText("UNBANKED STACK IS LOST AT 0.0s", centerX, centerY + 20 * unitScale, WIDTH - 40 * unitScale);
+        ctx.fillText("POINTS AT RISK ARE LOST AT 0.0s", centerX, centerY + 20 * unitScale, WIDTH - 40 * unitScale);
         ctx.restore();
     }
 }

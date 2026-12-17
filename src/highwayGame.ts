@@ -97,6 +97,7 @@ export class StratosRedlineGame {
     private lastWarningSecond = 0;
     private mobileBoardOpen = false;
     private liveHeatElapsed = 0;
+    private cashOutRevealShown = false;
     public phase: GamePhase = "attract";
 
     constructor(canvas: HTMLCanvasElement, cashOutBtn: HTMLButtonElement, audio: StratosAudio, ui: BoothUI) {
@@ -109,6 +110,11 @@ export class StratosRedlineGame {
             throw new Error("Could not initialize 2D canvas context.");
         }
         this.ctx = context;
+        this.cashOutBtn.addEventListener("animationend", (event: AnimationEvent) => {
+            if (event.animationName === "cashout-first-risk" && this.cashOutBtn.dataset) {
+                delete this.cashOutBtn.dataset.firstRisk;
+            }
+        });
         this.currentPlayerName = sanitizeRacerName(ui.startNameInput.value) || allocateBoothCallsign();
         this.runFallbackName = this.currentPlayerName;
         ui.startNameInput.value = this.currentPlayerName;
@@ -165,7 +171,7 @@ export class StratosRedlineGame {
         }
         this.lastFrameTime = performance.now();
         const tick = (now: number) => {
-            const dt = Math.max(0, (now - this.lastFrameTime) / 1000);
+            const dt = Math.min(0.1, Math.max(0, (now - this.lastFrameTime) / 1000));
             this.lastFrameTime = now;
             this.update(dt, now / 1000);
             this.render(now / 1000);
@@ -410,6 +416,10 @@ export class StratosRedlineGame {
         const isPlaying = this.phase === "playing";
         const hasPending = isPlaying && this.state.pendingPoints > 0;
         const isUrgent = hasPending && this.state.timeRemaining > 0 && this.state.timeRemaining <= 8;
+        if (hasPending && !this.cashOutRevealShown) {
+            this.cashOutRevealShown = true;
+            this.cashOutBtn.dataset.firstRisk = "true";
+        }
         this.cashOutBtn.disabled = !hasPending;
         if (this.cashOutBtn.dataset) {
             this.cashOutBtn.dataset.urgent = isUrgent ? "true" : "false";
@@ -419,11 +429,16 @@ export class StratosRedlineGame {
     private resizeCanvas(): void {
         const pixelRatio = window.devicePixelRatio || 1;
         const rect = this.canvas.getBoundingClientRect();
-        this.logicalHeight = this.isCompactViewport() && rect.width > 0 && rect.height > 0
+        const nextLogicalHeight = this.isCompactViewport() && rect.width > 0 && rect.height > 0
             ? Math.round(rect.height * 960 / rect.width)
             : 540;
-        this.canvas.width = Math.round(960 * pixelRatio);
-        this.canvas.height = Math.round(this.logicalHeight * pixelRatio);
+        const nextWidth = Math.round(960 * pixelRatio);
+        const nextHeight = Math.round(nextLogicalHeight * pixelRatio);
+        this.logicalHeight = nextLogicalHeight;
+        if (this.canvas.width !== nextWidth || this.canvas.height !== nextHeight) {
+            this.canvas.width = nextWidth;
+            this.canvas.height = nextHeight;
+        }
         this.ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
     }
 
@@ -475,6 +490,8 @@ export class StratosRedlineGame {
 
     private clearRunSession(): void {
         this.simulation.reset();
+        this.cashOutRevealShown = false;
+        delete this.cashOutBtn.dataset.firstRisk;
         this.contactEffects.length = 0;
         this.countdownElapsed = 0;
         this.countdownCue = "3";

@@ -1,4 +1,4 @@
-import { GAME_CONFIG } from "./config";
+import { GAME_CONFIG, getSpeedProgress } from "./config";
 import { boundsOverlap, CAR_DEPTH, perspectiveDepth, projectCar, projectEntity, VEHICLE_SPECS, type VehicleType } from "./highwayGeometry";
 
 export type HighwayEntityType = "core" | "drain" | "wipeout";
@@ -61,7 +61,7 @@ export const HIGHWAY_STAGE_NAMES: Record<HighwayStage, string> = {
 };
 
 export function getWorldTravelRate(speed: number): number {
-    return (140 + speed * 0.42) / 1000;
+    return 0.30 + getSpeedProgress(speed) * 0.60;
 }
 
 export function computeAttractSteering(state: HighwayState): { targetLane: number; shouldCashOut: boolean } {
@@ -100,16 +100,29 @@ export function computeAttractSteering(state: HighwayState): { targetLane: numbe
 }
 
 const ROUND_DURATION = GAME_CONFIG.roundDurationSec;
-const STAGE_DURATION = 25;
+const STAGE_DURATION = ROUND_DURATION / 3;
 const FIXED_STEP = 1 / 60;
-const SPAWN_INTERVALS: Record<HighwayStage, number> = { 1: 1.55, 2: 1.08, 3: 1.0 };
-const STAGE_SPEEDS: Record<HighwayStage, number> = {
-    1: GAME_CONFIG.baseSpeed,
-    2: 620,
-    3: GAME_CONFIG.maxSpeed,
-};
 const CORE_VALUES: Record<HighwayStage, number> = { 1: 100, 2: 150, 3: 225 };
 const NEAR_MISS_BASE_POINTS = 40;
+
+function getSpeedAtElapsedTime(elapsedTime: number): number {
+    const boundedElapsed = Math.max(0, Math.min(ROUND_DURATION, elapsedTime));
+    const progress = Math.pow(boundedElapsed / ROUND_DURATION, 1.7);
+    return GAME_CONFIG.baseSpeed + (GAME_CONFIG.maxSpeed - GAME_CONFIG.baseSpeed) * progress;
+}
+
+function getSpawnIntervalAtElapsedTime(elapsedTime: number): number {
+    const boundedElapsed = Math.max(0, Math.min(ROUND_DURATION, elapsedTime));
+    if (boundedElapsed < STAGE_DURATION) {
+        return 1.55 - 0.47 * (boundedElapsed / STAGE_DURATION);
+    }
+    const stage2To3Start = STAGE_DURATION;
+    const stage3Start = STAGE_DURATION * 2;
+    if (boundedElapsed < stage3Start) {
+        return 1.08 - 0.08 * ((boundedElapsed - stage2To3Start) / STAGE_DURATION);
+    }
+    return 1.0;
+}
 
 export class HighwaySimulation {
     public state: HighwayState;
@@ -142,7 +155,7 @@ export class HighwaySimulation {
             lateralVelocity: 0,
             steering: 0,
             vehicle: this.vehicle,
-            speed: STAGE_SPEEDS[1],
+            speed: GAME_CONFIG.baseSpeed,
             stage: 1,
             roadOffset: 0,
             entities: [],
@@ -223,9 +236,10 @@ export class HighwaySimulation {
             this.state.transitionRemaining = 2.4;
         }
 
-        this.state.speed = STAGE_SPEEDS[this.state.stage];
+        this.state.speed = getSpeedAtElapsedTime(this.elapsedTime);
         const travelRate = getWorldTravelRate(this.state.speed);
-        this.state.roadOffset = (this.state.roadOffset + travelRate * dt) % 1000;
+        const visualScrollMultiplier = 1.15 + getSpeedProgress(this.state.speed) * 2.15;
+        this.state.roadOffset = (this.state.roadOffset + travelRate * visualScrollMultiplier * dt) % 1000;
         this.state.transitionRemaining = Math.max(0, this.state.transitionRemaining - dt);
         this.state.bankingFlash = Math.max(0, this.state.bankingFlash - dt);
         this.state.wipeoutFlash = Math.max(0, this.state.wipeoutFlash - dt);
@@ -234,7 +248,7 @@ export class HighwaySimulation {
         const difference = this.state.lane - this.state.carPosition;
         const maxLateralSpeed = this.state.vehicle === "bike" ? 7.8 : 6.0;
         const maxLateralAccel = this.state.vehicle === "bike" ? 62 : 44;
-        const responseGain = this.state.vehicle === "bike" ? 18 : 14.5;
+        const responseGain = spec.steerRate;
         const desiredVelocity = Math.max(-maxLateralSpeed, Math.min(maxLateralSpeed, difference * responseGain));
         const maxDeltaVelocity = maxLateralAccel * dt;
         const velocityDelta = Math.max(
@@ -256,7 +270,7 @@ export class HighwaySimulation {
         const nextCarPosition = this.state.carPosition;
 
         this.spawnElapsed += dt;
-        const interval = SPAWN_INTERVALS[this.state.stage];
+        const interval = getSpawnIntervalAtElapsedTime(this.elapsedTime);
         while (this.spawnElapsed >= interval) {
             this.spawnElapsed -= interval;
             this.spawnWave();

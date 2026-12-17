@@ -166,8 +166,40 @@ test("renders a live bank-or-bust stack without duel callouts", () => {
         assert.equal(banner.hidden, false);
         assert.equal(banner.dataset.status, "bank-or-bust");
         assert.equal(banner.children[0].children[1].children[0].textContent, "LIVE ON CABINET · STAGE 2/3");
-        assert.equal(banner.children[1].children[0].textContent, "8x · 1240 UNBANKED · BANK OR BUST");
-        assert.equal(banner.children[1].children[1].textContent, "VAULT 350 · 13s LEFT");
+        assert.equal(banner.children[1].children[0].textContent, "8x · 1240 AT RISK · SAVE OR LOSE");
+        assert.equal(banner.children[1].children[1].textContent, "SAVED 350 · 13s LEFT");
+
+        fixture.values.set(LIVE_HEAT_STORAGE_KEY, JSON.stringify({
+            tag: "RACER-09",
+            vehicle: "bike",
+            phase: "playing",
+            stage: 2,
+            totalScore: 350,
+            pendingPoints: 0,
+            multiplier: 1,
+            timeRemaining: 12.4,
+            status: "banked",
+            eventPoints: 1240,
+            updatedAt: now,
+        }));
+        fixture.listeners.storage({ key: LIVE_HEAT_STORAGE_KEY });
+        assert.equal(banner.children[1].children[0].textContent, "SAVED +1240 POINTS");
+
+        fixture.values.set(LIVE_HEAT_STORAGE_KEY, JSON.stringify({
+            tag: "RACER-09",
+            vehicle: "bike",
+            phase: "playing",
+            stage: 2,
+            totalScore: 1590,
+            pendingPoints: 0,
+            multiplier: 1,
+            timeRemaining: 12.4,
+            status: "safe",
+            eventPoints: 0,
+            updatedAt: now,
+        }));
+        fixture.listeners.storage({ key: LIVE_HEAT_STORAGE_KEY });
+        assert.equal(banner.children[1].children[0].textContent, "SAVED POINTS · BUILDING STACK");
         assert.doesNotMatch(JSON.stringify(banner), /RIVAL|PREVIOUS|CHALLENGE/);
         dispose();
     } finally {

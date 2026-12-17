@@ -1,6 +1,17 @@
 import assert from "node:assert/strict";
+import { registerHooks } from "node:module";
 import test from "node:test";
 
+registerHooks({
+    resolve(specifier, context, nextResolve) {
+        if (specifier.startsWith(".") && !/\.[a-z]+$/i.test(specifier)) {
+            return nextResolve(`${specifier}.ts`, context);
+        }
+        return nextResolve(specifier, context);
+    },
+});
+
+const { GAME_CONFIG } = await import("../src/config.ts");
 const { AUDIO_ASSET_PATHS, StratosAudio } = await import("../src/audio.ts");
 
 class FakeAudioContext {
@@ -258,6 +269,25 @@ test("caps engine playbackRate to 0.90-1.45, throttles rapid SFX, and reports un
 
         audio.buffers.set("engineLoop", { duration: 2, numberOfChannels: 1, length: 100, sampleRate: 44100 });
         audio.startMusic(3);
+        audio.updateEngine(GAME_CONFIG.baseSpeed, 0, 0, "car");
+        assert.equal(bufferSources[0].playbackRate.value, 0.9);
+        audio.updateEngine(700, 0, 0, "car");
+        const stageTwoEngineRate = bufferSources[0].playbackRate.value;
+        assert.ok(stageTwoEngineRate > 0.9);
+        audio.updateEngine(960, 0, 0, "car");
+        assert.ok(bufferSources[0].playbackRate.value > stageTwoEngineRate);
+        audio.updateEngine(GAME_CONFIG.maxSpeed, 0, 0, "car");
+        assert.equal(bufferSources[0].playbackRate.value, 1.29);
+        audio.updateEngine(0, 0, 0, "car");
+        assert.equal(bufferSources[0].playbackRate.value, 0.9);
+        audio.updateEngine(GAME_CONFIG.maxSpeed + 100, 0, 0, "car");
+        assert.equal(bufferSources[0].playbackRate.value, 1.29);
+
+        audio.updateEngine(GAME_CONFIG.baseSpeed, 0, 0, "bike");
+        assert.equal(bufferSources[0].playbackRate.value, 1.02);
+        audio.updateEngine(GAME_CONFIG.maxSpeed, 0, 0, "bike");
+        assert.equal(bufferSources[0].playbackRate.value, 1.36);
+
         audio.updateEngine(1200, 20, 1, "car");
         assert.equal(bufferSources.length, 1);
         assert.ok(bufferSources[0].playbackRate.value >= 0.9 && bufferSources[0].playbackRate.value <= 1.45);

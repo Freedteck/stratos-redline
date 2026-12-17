@@ -49,7 +49,7 @@ function createController() {
     const context = {
         clearRect: (...args) => calls.push(["clearRect", ...args]),
         fillRect: (...args) => calls.push(["fillRect", ...args]),
-        fillText: (...args) => calls.push(["fillText", ...args]),
+        fillText: (...args) => calls.push(["fillText", ...args, context.globalAlpha]),
         beginPath: () => calls.push(["beginPath"]),
         moveTo: (...args) => calls.push(["moveTo", ...args]),
         lineTo: (...args) => calls.push(["lineTo", ...args]),
@@ -224,7 +224,9 @@ test("game-over actions keep replay and new-racer handoffs without a challenge d
     const markup = await readFile(new URL("../index.html", import.meta.url), "utf8");
     const resultActions = markup.match(/<div class="result-actions">([\s\S]*?)<\/div>/)?.[1];
     assert.ok(resultActions, "game-over result actions should be present");
-    assert.match(resultActions, /id="playAgainBtn"/);
+    assert.match(resultActions, /id="playAgainBtn" type="button" aria-keyshortcuts="Space"/);
+    assert.match(resultActions, /RACE AGAIN <kbd class="button-keycap" aria-hidden="true">SPACE<\/kbd>/);
+    assert.doesNotMatch(resultActions, /\[SPACE\]/);
     assert.match(resultActions, /id="newRacerBtn"/);
     assert.doesNotMatch(resultActions, /challenge|ghost/i);
     assert.equal(typeof StratosRedlineGame.prototype.challengeRival, "undefined");
@@ -241,8 +243,14 @@ test("highway cockpit HUD renders telemetry, speedometer, and stage/multiplier a
         });
         const stageOneFillStyles = calls.filter(([kind]) => kind === "fillRect").map((call) => call[5]);
         assert.ok(stageOneFillStyles.includes("#00aeef"));
-        for (const label of ["STAGE 1 / 3", "STRATOS RUSH", "TIME", "VAULT SCORE", "AT-RISK STACK", "MULT", "KM/H", "GEAR", "BEAT #4"]) {
+        for (const label of ["STAGE 1 / 3", "STRATOS RUSH", "TIME", "SAVED POINTS", "POINTS AT RISK", "MULT", "KM/H", "GEAR", "BEAT #4"]) {
             assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === label), `Expected HUD label ${label}`);
+        }
+
+        calls.length = 0;
+        renderHighway(context, game.state, 10, true, 540, 1);
+        for (const label of ["SAVED POINTS", "POINTS AT RISK"]) {
+            assert.ok(calls.some(([kind, text]) => kind === "fillText" && text === label), `Expected compact HUD label ${label}`);
         }
 
         calls.length = 0;
@@ -262,6 +270,105 @@ test("highway cockpit HUD renders telemetry, speedometer, and stage/multiplier a
             kind === "fillRect" && width === 460 && height === 2
         ));
         assert.ok(!calls.some(([kind]) => kind === "strokeRect"));
+    } finally {
+        fixture.restoreWindow();
+        fixture.restoreStorage();
+    }
+});
+
+test("point labels show the at-risk total moving into saved points", async () => {
+    const markup = await readFile(new URL("../index.html", import.meta.url), "utf8");
+    assert.match(markup, /id="cashOutBtn" type="button" disabled aria-keyshortcuts="Space">[\s\S]*class="cash-out-content"[\s\S]*SAVE POINTS[\s\S]*class="button-keycap" aria-hidden="true">SPACE/);
+    assert.match(markup, /final-score-label">SAVED POINTS<\/span>/);
+    assert.match(markup, /<span>SAVES<\/span>/);
+    assert.match(markup, /<span>POINTS LOST<\/span>/);
+
+    const fixture = createController();
+    try {
+        beginPlaying(fixture);
+        fixture.game.state.totalScore = 220;
+        fixture.game.state.pendingPoints = 75;
+        fixture.game.syncUi();
+        assert.equal(fixture.cashOutBtn.disabled, false);
+        assert.equal(fixture.cashOutBtn.dataset.firstRisk, "true");
+
+        fixture.cashOutBtn.listeners.animationend[0]({ animationName: "cashout-first-risk" });
+        assert.equal(fixture.cashOutBtn.dataset.firstRisk, undefined);
+
+        fixture.game.render(3.1);
+        const riskText = fixture.calls.filter(([kind]) => kind === "fillText").map(([, text]) => text);
+        assert.ok(riskText.includes("SAVED POINTS"));
+        assert.ok(riskText.includes("POINTS AT RISK"));
+        assert.ok(riskText.includes("220"));
+        assert.ok(riskText.includes("75"));
+
+        fixture.game.cashOut();
+        assert.equal(fixture.game.state.totalScore, 295);
+        assert.equal(fixture.game.state.pendingPoints, 0);
+        assert.equal(fixture.cashOutBtn.disabled, true);
+        fixture.game.state.pendingPoints = 25;
+        fixture.game.syncUi();
+        assert.equal(fixture.cashOutBtn.disabled, false);
+        assert.equal(fixture.cashOutBtn.dataset.firstRisk, undefined);
+        fixture.calls.length = 0;
+        fixture.game.render(3.2);
+        const savedText = fixture.calls.filter(([kind]) => kind === "fillText").map(([, text]) => text);
+        assert.ok(savedText.includes("295"));
+        assert.ok(savedText.includes("SAVED +75"));
+
+        fixture.game.state.timeRemaining = 0;
+        fixture.game.update(0.01, 3.3);
+        assert.equal(fixture.game.phase, "gameover");
+        fixture.game.playAgain();
+        fixture.game.update(3, 6.31);
+        fixture.game.state.pendingPoints = 50;
+        fixture.game.syncUi();
+        assert.equal(fixture.cashOutBtn.dataset.firstRisk, "true");
+    } finally {
+        fixture.restoreWindow();
+        fixture.restoreStorage();
+    }
+});
+
+test("save-point copy and touch controls match the cabinet", async () => {
+    const [markup, readme, styles, audioCredits] = await Promise.all([
+        readFile(new URL("../index.html", import.meta.url), "utf8"),
+        readFile(new URL("../README.md", import.meta.url), "utf8"),
+        readFile(new URL("../src/cabinet.css", import.meta.url), "utf8"),
+        readFile(new URL("../public/audio/CREDITS.md", import.meta.url), "utf8"),
+    ]);
+    assert.match(markup, /RIDE THE REDLINE · SAVE POINTS BEFORE WIPEOUT/);
+    assert.match(markup, /LIVE AUTOPILOT PREVIEW · 75s · 3 STAGES · SAVE POINTS BEFORE 0\.0s/);
+    assert.match(markup, /saving points before a wipeout/i);
+    assert.doesNotMatch(markup, /BANK BEFORE|BANK TO VAULT|greed-vs-vault/i);
+    assert.match(audioCredits, /`Save Points` 3-note chord/);
+    assert.doesNotMatch(audioCredits, /Bank to Vault/i);
+
+    const steeringRow = readme.split("\n").find((line) => line.startsWith("| **Steer Lanes**"));
+    assert.match(steeringRow ?? "", /\| Tap lanes or swipe \|$/);
+    assert.doesNotMatch(steeringRow ?? "", /◀ LEFT|RIGHT ▶/);
+    assert.match(styles, /@media \(pointer: coarse\), \(max-width: 768px\), \(orientation: portrait\)\s*\{\s*#cashOutBtn \.button-keycap\s*\{\s*display:\s*none;/);
+});
+
+test("first save prompt stays steady while the one-time button cue handles attention", () => {
+    const fixture = createController();
+    try {
+        beginPlaying(fixture);
+        fixture.game.state.pendingPoints = 50;
+        fixture.game.state.cashOuts = 0;
+        fixture.game.state.streak = 0;
+
+        const promptAlphaAt = (nowSec) => {
+            fixture.calls.length = 0;
+            renderHighway(fixture.context, fixture.game.state, nowSec, false);
+            const prompt = fixture.calls.findLast(([kind, text]) =>
+                kind === "fillText" && text === "PRESS SPACE TO SAVE POINTS"
+            );
+            return prompt?.at(-1);
+        };
+
+        assert.equal(promptAlphaAt(3), 1);
+        assert.equal(promptAlphaAt(3.2), 1);
     } finally {
         fixture.restoreWindow();
         fixture.restoreStorage();
@@ -594,7 +701,7 @@ test("logs one gameover summary, auto-saves once, and updates the saved racer na
         });
         fixture.activateWindow();
         fixture.game.render(80);
-        assert.ok(fixture.calls.some(([kind, text]) => kind === "fillText" && text === "VAULT SCORE"));
+        assert.ok(fixture.calls.some(([kind, text]) => kind === "fillText" && text === "SAVED POINTS"));
         assert.equal(fixture.ui.finalScore.textContent, "700");
         const savedEntries = JSON.parse(fixture.values.get("stratos_redline_leaderboard_v1"));
         assert.equal(savedEntries.length, 1);
@@ -735,8 +842,9 @@ test("renders near-miss callouts and triggers final-8s finish-line cash-out alar
         assert.equal(fixture.cashOutBtn.dataset.urgent, "true");
         assert.ok(fixture.audioEvents.includes("finish-warning"));
         assert.ok(fixture.calls.some(([kind, text]) =>
-            kind === "fillText" && /FINISH IN 5s\. BANK 450 NOW!/.test(text)
+            kind === "fillText" && /FINISH IN 5s\. SAVE 450 NOW!/.test(text)
         ));
+        assert.ok(fixture.calls.some(([kind, text]) => kind === "fillText" && text === "POINTS AT RISK ARE LOST AT 0.0s"));
     } finally {
         fixture.restoreWindow();
         fixture.restoreStorage();
@@ -752,7 +860,7 @@ test("runs live attract demo-bot, F1 5-light countdown progression, and Space re
         fixture.game.update(0.5, 0.5);
         fixture.game.render(0.5);
         assert.equal(fixture.game.state.timeRemaining, 75);
-        assert.ok(!fixture.calls.some(([kind, text]) => kind === "fillText" && text === "VAULT SCORE"));
+        assert.ok(!fixture.calls.some(([kind, text]) => kind === "fillText" && text === "SAVED POINTS"));
 
         fixture.game.startRun();
         assert.equal(fixture.ui.countdownView.dataset.lights, "1");

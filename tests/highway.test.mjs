@@ -13,6 +13,7 @@ registerHooks({
 
 const { GAME_CONFIG } = await import("../src/config.ts");
 const { getWorldTravelRate, HighwaySimulation } = await import("../src/highway.ts");
+const { getDisplayKmh } = await import("../src/highwayRenderer.ts");
 const { CAR_DEPTH, projectCar, projectEntity, VEHICLE_SPECS, worldDepthForScreenDepth } = await import("../src/highwayGeometry.ts");
 
 function addEntity(game, type, lane = 1, depth = worldDepthForScreenDepth(CAR_DEPTH)) {
@@ -31,27 +32,62 @@ function depthBeforeFrontContact(type, height = 540) {
     return low;
 }
 
-test("runs for 75 seconds with stage transitions at 25 and 50 seconds", () => {
+function assertSpeedNear(actual, expected) {
+    assert.ok(Math.abs(actual - expected) < 1e-6, `expected speed ${actual} to be near ${expected}`);
+}
+
+test("ramps speed progressively across 75s without jumps at the 25- and 50-second transitions", () => {
+    const expectedAt = (t) =>
+        GAME_CONFIG.baseSpeed + (GAME_CONFIG.maxSpeed - GAME_CONFIG.baseSpeed) * Math.pow(t / GAME_CONFIG.roundDurationSec, 1.7);
+
     const game = new HighwaySimulation(() => 0.99);
     assert.equal(game.state.timeRemaining, 75);
     assert.equal(GAME_CONFIG.roundDurationSec, 75);
+    assert.equal(GAME_CONFIG.baseSpeed, 480);
+    assert.equal(game.state.speed, 480);
 
-    game.step(25);
+    game.step(12.5);
+    assertSpeedNear(game.state.speed, expectedAt(12.5));
+    game.step(12.5);
     assert.equal(game.state.timeRemaining, 50);
     assert.equal(game.state.stage, 2);
-    assert.equal(game.state.speed, GAME_CONFIG.maxSpeed < 620 ? GAME_CONFIG.maxSpeed : 620);
+    const speed25 = game.state.speed;
+    assertSpeedNear(speed25, expectedAt(25));
     assert.equal(game.state.transitionText, "STAGE 2: SHIFT & WEAVE");
 
-    game.step(25);
+    game.step(12.5);
+    assertSpeedNear(game.state.speed, expectedAt(37.5));
+    game.step(12.5);
     assert.equal(game.state.timeRemaining, 25);
     assert.equal(game.state.stage, 3);
-    assert.equal(GAME_CONFIG.maxSpeed, 980);
-    assert.equal(game.state.speed, GAME_CONFIG.maxSpeed);
+    assert.equal(GAME_CONFIG.maxSpeed, 1220);
+    const speed50 = game.state.speed;
+    assertSpeedNear(speed50, expectedAt(50));
     assert.equal(game.state.transitionText, "STAGE 3: FINAL OVERDRIVE");
 
-    game.step(25);
+    game.step(12.5);
+    assertSpeedNear(game.state.speed, expectedAt(62.5));
+    game.step(12.5);
     assert.equal(game.state.timeRemaining, 0);
     assert.equal(game.state.stage, 3);
+    assertSpeedNear(game.state.speed, GAME_CONFIG.maxSpeed);
+
+    // Confirm progressive acceleration: each 25s stage gains more speed than the previous one
+    assert.ok((speed50 - speed25) > (speed25 - GAME_CONFIG.baseSpeed));
+    assert.ok((GAME_CONFIG.maxSpeed - speed50) > (speed50 - speed25));
+});
+
+test("speed telemetry maps the configured speed range and clamps at both ends", () => {
+    assert.equal(getDisplayKmh(GAME_CONFIG.baseSpeed, 0), 180);
+    assert.equal(getDisplayKmh((GAME_CONFIG.baseSpeed + GAME_CONFIG.maxSpeed) / 2, 0), 310);
+    assert.equal(getDisplayKmh(GAME_CONFIG.maxSpeed, 0), 440);
+    assert.equal(getDisplayKmh(0, 0), 180);
+    assert.equal(getDisplayKmh(GAME_CONFIG.maxSpeed + 100, 0), 440);
+});
+
+test("fastest-stage hazards remain visible for at least 0.85 seconds before front contact", () => {
+    const warningSeconds = depthBeforeFrontContact("wipeout") / getWorldTravelRate(GAME_CONFIG.maxSpeed);
+    assert.ok(warningSeconds >= 0.85, `expected at least 0.85 seconds of warning, got ${warningSeconds.toFixed(2)}`);
 });
 
 test("spawns safe two-lane pickup lines early and raises core value in final stage", () => {
@@ -61,7 +97,7 @@ test("spawns safe two-lane pickup lines early and raises core value in final sta
     assert.ok(game.state.entities.every((entity) => entity.type === "core" && entity.value === 100));
     assert.notEqual(game.state.entities[0].lane, game.state.entities[1].lane);
 
-    game.step(48.3);
+    game.step(58.3);
     assert.equal(game.state.stage, 3);
     game.step(1.1);
     assert.ok(game.state.entities.some((entity) => entity.type === "core" && entity.value === 225));
@@ -183,7 +219,7 @@ test("clamps lane selection and interpolates the car smoothly", () => {
 });
 
 test("generates navigable multi-lane formations in stages 2 and 3", () => {
-    for (const [elapsed, roll] of [[25, 0.1], [25, 0.35], [25, 0.6], [50, 0.12], [50, 0.4], [50, 0.8]]) {
+    for (const [elapsed, roll] of [[30, 0.1], [30, 0.35], [30, 0.6], [60, 0.12], [60, 0.4], [60, 0.8]]) {
         let index = 0;
         const rolls = [roll, 0.1, 0.7];
         const game = new HighwaySimulation(() => rolls[index++ % rolls.length]);
@@ -231,7 +267,7 @@ test("stage 3 enforces relaxed 1.0s spacing and prevents consecutive 0-to-2 safe
     ];
     let idx = 0;
     const game = new HighwaySimulation(() => waveRolls[idx++ % waveRolls.length]);
-    game.step(50);
+    game.step(60);
     assert.equal(game.state.stage, 3);
     game.state.entities = [];
     game.spawnElapsed = 0;
